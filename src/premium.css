@@ -12,28 +12,51 @@
 
 .comparison-favorable {color:var(--result-positive)}
 .comparison-change.comparison-favorable {background:#fff0f1;border-color:#c97d85}
+.comparison-change.comparison-fall-change {white-space:normal}
+.comparison-detail .comparison-side {max-width:100%}
 .comparison-direction {color:#51657b;font-size:.78em}
 .comparison-print-locked {display:none}
 .comparison-review {
  margin:0 0 16px;
  padding:14px 16px;
- background:var(--service-metal);
- border:1px solid var(--service-silver);
+ background:#f8fafc;
+ border:1px solid #aebed0;
+ border-top:2px solid var(--service-gold);
  border-radius:10px;
 }
 .comparison-review h2 {font-size:1rem;margin:0 0 7px;color:var(--service-ink)}
-.comparison-review summary {padding:6px 0;font-weight:750;cursor:pointer}
-.comparison-review summary span {margin-left:8px;font-size:.8em;color:#4d6279}
+.comparison-review summary {padding:7px 0;font-weight:750;cursor:pointer;color:#1d3958}
+.comparison-review summary span {margin-left:8px;font-size:.85em;color:#344f6c}
 [data-report-checklist] {
  display:grid;
- grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));
- gap:5px 12px;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));
+ align-items:start;
+ gap:7px 12px;
  padding:7px 0 10px;
+ max-height:min(46vh,380px);
+ overflow:auto;
 }
-.comparison-review label {display:flex;align-items:flex-start;gap:7px;padding:5px 0;line-height:1.35}
+.comparison-review label {display:flex;align-items:flex-start;gap:8px;padding:5px 0;line-height:1.35;color:#142741}
 .comparison-review input {flex:none;margin:.15em 0 0;accent-color:var(--service-blue);width:16px;height:16px}
-.comparison-review-confirm {font-weight:700}
-.comparison-review-mark {margin:12px 0;font-size:.84rem;font-weight:700}
+.comparison-option {min-width:0;overflow-wrap:anywhere}
+.comparison-option details {margin:0 0 3px 23px}
+.comparison-option details summary {padding:3px 0;font-size:.86em;text-decoration:underline;text-underline-offset:2px}
+.comparison-option details > div {padding-left:10px;border-left:1px solid #b7c8da}
+.comparison-review .comparison-review-confirm {
+ align-items:center;
+ margin-top:8px;
+ padding:11px 13px;
+ border:1px solid #997241;
+ border-radius:7px;
+ background:#fff7df;
+ font-size:.97rem;
+ cursor:pointer;
+}
+.comparison-review-confirm input {width:21px;height:21px;margin:0}
+.comparison-review-confirm:has(input:checked) {background:#eaf2fa;border-color:#345675}
+.comparison-review-confirm:has(input:disabled) {cursor:default}
+.comparison-review-status {font-size:.84rem;color:#3c536d;margin:8px 0 0}
+.comparison-review-mark {margin:12px 0;font-size:.84rem;font-weight:750;color:#183651}
 .comparison-review-mark[hidden],.comparison-goals[hidden],[data-report-empty][hidden],.chart-delete[hidden] {display:none!important}
 .button.secondary.chart-delete {color:#842132;border-color:#c6909a;background:#fff7f7}
 .button.secondary.chart-delete:hover {background:#f9e7eb}
@@ -86,6 +109,14 @@
  .evaluation-entry > .evaluation-card,.platform-tabs .tab:not(.active) {background-image:linear-gradient(155deg,#fff9,transparent)}
  .score-card {background:var(--service-gradient);border:1px solid #b69156;box-shadow:0 8px 20px #17304c26}
  .score-card .score-number strong {color:#f5e1b2}
+ .score-card :is(.score-label,.score-number > span,.score-status,.progress-label,.score-detail,.completion-note,.completion-note p,.completion-note strong,.sidebar-note,.reset-button) {color:#e5edf7}
+ .score-card .progress-label strong,.score-card .progress-label strong span {color:#fff}
+ .score-card .score-label > span:last-child {background:#f5e6bf;color:#513b1e}
+ .score-card .completion-note .icon {color:#e8cc91}
+ .score-card .progress-track {background:#4c647e}
+ .score-card .progress-track span {background:#ecd8a7}
+ .score-card :is(.score-divider,.sidebar-note) {border-color:#637990}
+ .score-card .reset-button:hover {background:#304e6d}
  [data-panel-tone],.assessment-heading {background-image:linear-gradient(140deg,#fff8,transparent 60%)}
  [data-panel-tone] > :is(h1,h2,.section-title),.assessment-heading .section-title {
   background-image:linear-gradient(100deg,#0002,#fff2);
@@ -108,7 +139,7 @@
  .result-person {background:var(--service-metal)}
  .result-score {background:var(--service-metal);border-left:3px solid var(--service-gold)}
  .result-score strong {color:var(--service-ink);font-weight:800;font-variant-numeric:tabular-nums}
- .result-table thead th,.comparison-table thead th {background:var(--service-gradient);color:white}
+ .result-sheet :is(.result-table,.comparison-table) thead th {background:var(--service-gradient);color:#fff}
  .comparison-table tbody th {background:#f0f4f9}
  .comparison-score-table .comparison-score {color:var(--service-ink)}
  .comparison-score-table .comparison-change:not(.comparison-favorable) {background:#eef2f7;color:#263d58}
@@ -120,15 +151,16 @@
  .assessment-comparison:not([data-reviewed]) .comparison-print-locked {display:block}
  .result-sheet :is(.result-header,.comparison-header) {
   border-top:2pt solid var(--service-navy);
-  border-bottom:1pt solid var(--service-gold);
+  border-bottom:.75pt solid var(--service-gold);
   padding-block:4pt;
  }
- .result-sheet .result-score {background:#edf1f6!important;border-left:2pt solid var(--service-gold)}
- .result-quick-facts {gap:4pt;margin:5pt 0;print-color-adjust:exact}
- .result-quick-facts > div {flex-basis:70pt;padding:3pt 5pt;background:#f2f4f7;border-color:#b5c2d1;border-left-color:var(--service-gold)}
+ .result-sheet :is(.result-header,.comparison-header,.result-score,.result-person,.result-quick-facts > div,.result-table th,.comparison-table th,.service-print-table th,.comparison-interim,.spinal-result-section,.spinal-result-section h2,.spinal-result-reading,.basic-print-panel,.plan-reflection,.comparison-changed-value,.comparison-change) {background:transparent!important}
+ .result-sheet .result-score {border-left:2pt solid var(--service-gold)}
+ .result-quick-facts {gap:4pt;margin:5pt 0}
+ .result-quick-facts > div {flex-basis:70pt;padding:3pt 5pt;border-color:#b5c2d1;border-left-color:var(--service-gold)}
  .result-quick-facts dt,.result-quick-facts dd {font-size:8pt}
  .result-quick-facts dd {margin-top:1pt}
- .comparison-table thead th {background:#edf1f6;print-color-adjust:exact}
+ .result-sheet :is(.result-table,.comparison-table) thead th {border-bottom:1pt solid var(--service-navy)}
  .comparison-review-mark {margin:5pt 0}
  .result-sheet .comparison-favorable {color:var(--result-positive)!important;print-color-adjust:exact}
  .comparison-change.comparison-favorable {border-color:var(--result-positive);background:transparent}

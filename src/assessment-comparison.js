@@ -10,6 +10,7 @@ import {safePhoto} from './charting/service-record.js';
 import {escape as e,icon} from './icons.js';
 import {printWhenReady} from './one-page.js';
 import {orderedVisits,visitLabel} from './patient-navigation.js';
+import {chosenComparisonRows,comparisonOutputTree,renderComparisonOutputTree} from './comparison-output-selection.js';
 
 const hasReading=value=>value!=null&&!['','skipped','미실시','미입력','미선택'].includes(value)&&
  (Array.isArray(value)?value.length>0:String(value).trim()!=='');
@@ -29,23 +30,27 @@ function clinicalResults(assessment,fields){
  const groups=new Map();
  const key=assessment.clinicalKey;
  const grades=key==='mmt'?mmtGrades:key==='tone'?masGrades:[];
+ const specs=new Map(assessment.fields.map(field=>[field.id,field]));
  for(const {group,move,id,sides} of clinicalRows(key)){
   const entries=sides.flatMap(side=>{
    const sideId=id+'-'+side,raw=fields[sideId];
    if(!hasReading(raw))return [];
-   const degrees=fields[sideId+'-degrees'];
-   const value=raw==='Limited'?(hasReading(degrees)?degrees+'°':'제한'):raw;
+   const angleId=sideId+'-degrees',degrees=fields[angleId];
+   const validAngle=key==='rom'&&raw==='Limited'&&hasReading(degrees)&&measurementValueValid(specs.get(angleId),degrees);
+   const value=raw==='Limited'?(validAngle?degrees+'°':'제한'):raw;
    const rawMethod=key==='rom'?String(fields[sideId+'-method']||''):'';
-   const method=rawMethod.match(/\b[AP]ROM\b/)?.[0]||rawMethod;
+   const mode=rawMethod.match(/\b[AP]ROM\b/i)?.[0].toUpperCase();
+   const method=mode||rawMethod;
    const rank=grades.indexOf(String(raw));
-   return [{id:sideId,label:{left:'좌',right:'우',center:''}[side],value,method,rank,direction:key==='mmt'?1:-1}];
+   const rom=key==='rom'?{status:raw,mode,degrees:validAngle?Number(degrees):undefined}:undefined;
+   return [{id:sideId,label:{left:'좌',right:'우',center:''}[side],value,method,rank,rom,direction:key==='mmt'?1:-1}];
   });
   if(!entries.length)continue;
   if(!groups.has(group.id))groups.set(group.id,{id:group.id,label:group.label.split(' (')[0],values:[]});
   groups.get(group.id).values.push({id,label:move.label.split(' (')[0],entries});
  }
  const observation=fields['tone-rest'];
- if(key==='tone'&&hasReading(observation))groups.set('observation',{id:'observation',values:[item('tone-rest','안정 시',observation)]});
+ if(key==='tone'&&hasReading(observation))groups.set('observation',{id:'observation',label:'전반적인 근긴장도',values:[item('tone-rest','안정 시',observation)]});
  return [...groups.values()];
 }
 
@@ -241,8 +246,8 @@ function comparisonRows(initial,final,between){
    }
   }
   const title=assessment.short+(assessment.short.includes(assessment.code)||['만족도','기초·NRS'].includes(assessment.code)?'':' · '+assessment.code);
-  return [...subrows.values()].map(({label,initial,final,between})=>({
-   key,title,label,initial,final,between:!initial&&!final?between:null,
+  return [...subrows].map(([id,{label,initial,final,between}])=>({
+   key,id,title,label,initial,final,between:!initial&&!final?between:null,
   }));
  });
 }
@@ -270,6 +275,30 @@ function favorableDirection(id){
  return 0;
 }
 
+const deltaText=(change,unit)=>`${change>0?'+':'−'}${Math.abs(change)}${unit}`;
+function triangleChange(change,{unit='',favorable=false,label=''}={}){
+ const triangle=change>0?'▲':'▼';
+ return `<strong class="comparison-change${favorable?' comparison-favorable':''}"${label?` aria-label="${e(label)}"`:''}>${triangle}${unit?' '+e(deltaText(change,unit)):''}</strong>`;
+}
+
+function detailChange(initial,final){
+ if(initial.rom&&final.rom){
+  const a=initial.rom,b=final.rom;
+  if(!a.mode||a.mode!==b.mode||!['Full','Limited'].includes(a.status)||!['Full','Limited'].includes(b.status))return '';
+  if(a.status!==b.status){
+   const full=b.status==='Full';
+   return triangleChange(full?1:-1,{favorable:full,label:full?'제한에서 전범위로 변화':'전범위에서 제한으로 변화'});
+  }
+  if(a.degrees===undefined||b.degrees===undefined)return '';
+  const change=Number((b.degrees-a.degrees).toFixed(1));
+  return change?triangleChange(change,{unit:'°',favorable:change>0,label:'가동범위 '+deltaText(change,'°')}):'';
+ }
+ if(!(initial.rank>=0&&final.rank>=0)||initial.rank===final.rank)return '';
+ const change=final.rank-initial.rank;
+ const subject=final.unit?'통증 점수':final.direction>0?'근력 등급':'수동 저항 등급';
+ return triangleChange(change,{unit:final.unit,favorable:change*final.direction>0,label:subject+(change>0?' 상승':' 하락')});
+}
+
 function scoreChange(initial,final){
  if(!initial||!final)return missing;
  if(initial.eligible===false||final.eligible===false)return '<small>차이 산출 보류</small>';
@@ -278,12 +307,12 @@ function scoreChange(initial,final){
  if(initial.number===undefined||final.number===undefined){
   if(final.id!=='basic-falls'||initial.value===final.value)return missing;
   const favorable=fallsRank[final.value]<fallsRank[initial.value];
-  return `<strong class="comparison-change${favorable?' comparison-favorable':''}">${favorable?'낙상 빈도 감소':'변경'}</strong>`;
+  return `<strong class="comparison-change comparison-fall-change${favorable?' comparison-favorable':''}">${favorable?'▼ 낙상 빈도 감소':'변경'}</strong>`;
  }
  const change=Number((final.number-initial.number).toFixed(2));
  if(!change)return '<span class="comparison-unchanged">0'+e(final.unit)+'</span>';
  const favorable=direction*change>0;
- return `<strong class="comparison-change${favorable?' comparison-favorable':''}"${favorable?' aria-label="긍정 방향 변화 '+e((change>0?'+':'−')+Math.abs(change)+final.unit)+'"':''}>${e((change>0?'↑ +':'↓ −')+Math.abs(change)+final.unit)}</strong>`;
+ return triangleChange(change,{unit:final.unit,favorable,label:favorable?'긍정 방향 변화 '+deltaText(change,final.unit):''});
 }
 
 function highlightTable(rows,initial,final){
@@ -307,7 +336,7 @@ function highlightTable(rows,initial,final){
     ${row.between?`<td colspan="3" class="comparison-interim">${score(row.between)} <small>중간 기록 · ${e(visitLabel(row.visit))}</small></td>`:`<td>${score(row.initial)}</td><td>${score(row.final)}</td><td>${scoreChange(row.initial,row.final)}</td>`}
    </tr>`).join('')}</tbody>
   </table>
-  <p class="comparison-legend"><strong class="comparison-favorable">빨간색</strong>은 측정 지표상 양호한 방향의 변화입니다. 차이 = 종료 − 초기. —는 해당 기록 또는 비교 가능한 값이 없는 경우입니다.</p>
+  <p class="comparison-legend"><strong class="comparison-favorable">빨간 ▲·▼</strong>는 지표상 양호한 방향의 변화입니다. 차이 = 종료 − 초기. —는 기록 또는 비교 가능한 값이 없는 경우입니다.</p>
  </section>`;
 }
 
@@ -318,9 +347,8 @@ function detailReadings(pairs,side){
   const entry=pair[side];
   if(!entry)return missing;
   const different=side==='final'&&changed(pair.initial,pair.final);
-  const favorable=different&&pair.initial?.rank>=0&&entry.rank>=0&&(entry.rank-pair.initial.rank)*entry.direction>0;
-  const marker=favorable?` <strong class="comparison-favorable" aria-label="${entry.unit?'통증 점수 감소':entry.direction>0?'근력 등급 상승':'수동 저항 등급 하락'}">${entry.unit?'↓ −'+(pair.initial.rank-entry.rank)+entry.unit:entry.direction>0?'↑':'↓'}</strong>`:'';
-  return `<span class="${different?'comparison-changed-value':''}">${e(entry.value)}${entry.method?' <small>'+e(entry.method)+'</small>':''}</span>${marker}`;
+  const marker=different?detailChange(pair.initial,pair.final):'';
+  return `<span class="${different?'comparison-changed-value':''}">${e(entry.value)}${entry.method?' <small>'+e(entry.method)+'</small>':''}</span>${marker?' '+marker:''}`;
  };
  return `<ul class="comparison-readings">${pairs.map(pair=>{
   const {initial,final,label}=pair;
@@ -347,7 +375,7 @@ function detailTable(rows,initial,final){
     </tr>`;
    }).join('')}</tbody>
   </table>
-  <p class="comparison-legend">밑줄은 달라진 종료 기록이며, 빨간 화살표는 지표상 양호한 방향입니다. AROM은 능동, PROM은 수동 가동범위입니다. —는 미기록입니다.</p>
+  <p class="comparison-legend">밑줄은 달라진 종료 기록입니다. ROM은 같은 동작·측정 방식에서 ▲·▼로 표시합니다. AROM은 능동, PROM은 수동 가동범위입니다. —는 미기록입니다.</p>
  </section>`;
 }
 
@@ -371,7 +399,7 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
  const goalInputs='.comparison-goals textarea, .comparison-goals select';
  const samePatient=previous?.dataset.comparisonPatient===patient.id;
  const goals=samePatient?[...previous.querySelectorAll(goalInputs)].map(input=>input.value):[];
- const excluded=new Set(samePatient?[...previous.querySelectorAll('[data-report-item]:not(:checked)')].map(input=>input.value):[]);
+ const excluded=new Set(samePatient?[...previous.querySelectorAll('[data-report-leaf]:not(:checked)')].map(input=>input.value):[]);
  const initialIndex=Math.max(0,visits.findIndex(visit=>visit.id===selection?.initialId));
  const options=(list,selectedId)=>list.map(visit=>`<option value="${e(visit.id)}" ${visit.id===selectedId?'selected':''}>${e(visitLabel(visit))}</option>`).join('');
  root.innerHTML=`<main class="result-page assessment-comparison">
@@ -388,7 +416,8 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
    </div><section class="comparison-review comparison-controls" aria-label="출력 전 치료사 검토">
     <h2>출력 전 치료사 검토</h2>
     <details><summary>출력 항목 선택 <span data-report-count aria-live="polite"></span></summary><div data-report-checklist></div></details>
-    <label class="comparison-review-confirm"><input type="checkbox" data-report-reviewed> 선택한 결과를 검토했습니다</label>
+    <label class="comparison-review-confirm"><input type="checkbox" data-report-reviewed> <strong>선택한 결과를 검토했습니다</strong></label>
+    <p class="comparison-review-status" data-report-status aria-live="polite"></p>
    </section><p class="comparison-review-mark" hidden>치료사 출력 검토 완료</p>
    <div data-comparison-results><div data-comparison-summary></div><div data-comparison-details></div>${goalTable()}<p data-report-empty class="empty-state" hidden>출력할 평가 항목을 선택해 주세요.</p></div>`:'<p class="empty-state">비교할 측정 기록이 없습니다.</p>'}
   </article>
@@ -404,16 +433,18 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
  const button=root.querySelector('[data-comparison-print]');
  const page=root.querySelector('.assessment-comparison');
  const mark=root.querySelector('.comparison-review-mark');
+ const status=root.querySelector('[data-report-status]');
  let rows=[],selectedCount=0;
  const reflectReview=()=>{
   const approved=reviewed.checked&&selectedCount>0;
   page.toggleAttribute('data-reviewed',approved);
   mark.hidden=!approved;
+  status.textContent=approved?'검토 완료 · 인쇄 및 PDF 저장 가능':selectedCount?'검토 대기 · 출력할 결과를 확인하고 체크해 주세요.':'출력할 평가 항목을 선택해 주세요.';
   button.disabled=!approved;
  };
  const invalidateReview=()=>{reviewed.checked=false;reflectReview();};
  function renderChosen(initial,final){
-  const chosen=rows.filter(row=>!excluded.has(row.key));
+  const chosen=chosenComparisonRows(rows,excluded);
   selectedCount=new Set(chosen.map(row=>row.key)).size;
   summaryArea.innerHTML=highlightTable(chosen,initial,final);
   detailsArea.innerHTML=detailTable(chosen,initial,final);
@@ -434,15 +465,7 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
   const initial=visits[initialSelect.selectedIndex],finalIndex=visits.findIndex(visit=>visit.id===finalSelect.value);
   const final=visits[finalIndex],between=final?visits.slice(initialSelect.selectedIndex+1,finalIndex):[];
   rows=comparisonRows(initial,final,between);
-  const labels=new Map(rows.map(row=>[row.key,row.title]));
-  labels.set('goals','목표 달성 및 기능 변화');
-  checklist.innerHTML=[...labels].map(([id,label])=>`<label><input type="checkbox" data-report-item value="${e(id)}" ${excluded.has(id)?'':'checked'}> ${e(label)}</label>`).join('');
-  checklist.onchange=event=>{
-   const input=event.target;
-   if(!input.matches('[data-report-item]'))return;
-   if(input.checked)excluded.delete(input.value);else excluded.add(input.value);
-   renderChosen(initial,final);
-  };
+  renderComparisonOutputTree(checklist,comparisonOutputTree(rows),excluded,()=>renderChosen(initial,final));
   renderChosen(initial,final);
   onSelection({initialId:initial.id,finalId:final?.id||''});
  };

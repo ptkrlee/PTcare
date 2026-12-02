@@ -106,10 +106,14 @@ test('compares measured evaluations across visits and prints a concise A4 summar
   const fields=values=>({...newForm(),fields:values});
   const answered=(id,score)=>({...newForm(),answers:{[id]:score}});
   const fullScore=(key,score,mobility)=>({...newForm(),mobility,answers:Object.fromEntries(getAssessment(key,mobility).items.map(entry=>[entry.id,score(entry)]))});
+  const rom=(values)=>fields(Object.fromEntries(values.flatMap(([id,value,mode='AROM'])=>[
+   ['rom-'+id,value==='Full'?'Full':'Limited'],['rom-'+id+'-method',mode],
+   ...(value==='Full'?[]:[['rom-'+id+'-degrees',value]]),
+  ])));
   initial.forms={
    basic:fields({'basic-falls':'2회 이상','basic-pain-rest':0,'basic-pain-activity':7,'basic-fall-context':'실내','basic-pain-sites':['발목']}),
-   rom:fields({'rom-shoulder-flex-right':'Limited','rom-shoulder-flex-right-degrees':90,'rom-shoulder-flex-right-method':'능동 (AROM)'}),
-   mmt:fields({'mmt-knee-ext-right':'3 (F)'}),
+   rom:rom([['shoulder-flex-right',90],['knee-flex-left',80],['ankle-df-left',5],['ankle-df-right',5],['ankle-pf-left',15],['ankle-pf-right',15]]),
+   mmt:fields({'mmt-knee-ext-right':'3 (F)','mmt-shoulder-abd-right':'3 (F)'}),
    tone:fields({'tone-elbow-flex-left':'1+'}),
    fac:answered('fac-category',2),
    bbs:fullScore('bbs',()=>0),
@@ -128,7 +132,9 @@ test('compares measured evaluations across visits and prints a concise A4 summar
   middle.forms.grip=fields({'grip-right-1':14});
   final.forms={
    basic:fields({'basic-falls':'없음','basic-pain-rest':0,'basic-pain-activity':3}),
-   rom:fields({'rom-shoulder-flex-right':'Full'}),
+   rom:rom([['shoulder-flex-right','Full'],['knee-flex-left',70],['ankle-df-left',15],['ankle-df-right',15],['ankle-pf-left',30],['ankle-pf-right',30,'PROM']]),
+   mmt:fields({'mmt-knee-ext-right':'4 (G)','mmt-shoulder-abd-right':'3 (F)'}),
+   tone:fields({'tone-elbow-flex-left':'1'}),
    fac:answered('fac-category',4),
    bbs:fullScore('bbs',()=>2),
    mbi:fullScore('mbi',item=>item.options[0].score,'walking'),
@@ -139,6 +145,8 @@ test('compares measured evaluations across visits and prints a concise A4 summar
  });
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(hash=>location.hash=hash,`/patients/${doc.id}/visits/${doc.visits[2].id}/assessments/fac`);
+ await expect(page.locator('.score-card .score-status')).toHaveCSS('color','rgb(229, 237, 247)');
+ await expect(page.locator('.score-card .progress-label strong')).toHaveCSS('color','rgb(255, 255, 255)');
  await page.getByRole('button',{name:'평가 결과 일괄 인쇄',exact:true}).click();
  const picker=page.locator('#app-dialog');
  await picker.getByRole('checkbox',{name:'전체 선택'}).uncheck();
@@ -156,14 +164,14 @@ test('compares measured evaluations across visits and prints a concise A4 summar
  await expect(row(/NRS 안정/)).toContainText('0/10점');
  await expect(cells(/NRS 동작/).first()).toHaveText('7/10점');
  await expect(cells(/NRS 동작/).nth(1)).toHaveText('3/10점');
- await expect(cells(/NRS 동작/).last()).toHaveText('↓ −4점');
+ await expect(cells(/NRS 동작/).last()).toHaveText('▼ −4점');
  await expect(cells(/NRS 안정/).last()).toHaveText('0점');
  await expect(cells(/^BBS /).first()).toHaveText('0/56점');
  await expect(cells(/^BBS /).nth(1)).toHaveText('28/56점');
- await expect(cells(/^BBS /).last()).toHaveText('↑ +28점');
+ await expect(cells(/^BBS /).last()).toHaveText('▲ +28점');
  await expect(cells(/^BBS /).last().locator('.comparison-favorable')).toHaveCSS('color','rgb(165, 20, 39)');
  await expect(cells(/NRS 동작/).last().locator('.comparison-favorable')).toHaveCount(1);
- await expect(cells(/^TUG /).last()).toHaveText('↑ +4초');
+ await expect(cells(/^TUG /).last()).toHaveText('▲ +4초');
  await expect(cells(/^TUG /).last().locator('.comparison-favorable')).toHaveCount(0);
  await expect(cells(/^SPPB /).first()).toContainText('이전 수기 1/3문항');
  await expect(cells(/^K-MBI /).first()).toContainText('5/90점');
@@ -174,8 +182,18 @@ test('compares measured evaluations across visits and prints a concise A4 summar
  await expect(row(/^NDI /)).toContainText('2/50점');
  await expect(cells(/만족도/).first()).toHaveText('—');
  await expect(details.getByRole('row',{name:/관절가동범위/})).toContainText('90°');
- await expect(details.getByRole('row',{name:/관절가동범위/}).locator('.comparison-changed-value')).toContainText('Full');
+ const shoulder=details.getByRole('row',{name:/관절가동범위.*어깨관절/});
+ await expect(shoulder.locator('.comparison-changed-value')).toContainText('Full');
+ await expect(shoulder.getByLabel('제한에서 전범위로 변화')).toHaveText('▲');
+ const ankle=details.getByRole('row',{name:'발목관절',exact:false});
+ await expect(ankle.getByLabel('가동범위 +10°')).toHaveCount(2);
+ await expect(ankle.getByLabel('가동범위 +15°')).toHaveCount(1);
+ await expect(ankle.getByLabel('가동범위 +15°')).toHaveCSS('color','rgb(165, 20, 39)');
+ await expect(details.getByLabel('가동범위 −10°')).toHaveText('▼ −10°');
+ await expect(details.getByLabel('가동범위 −10°')).not.toHaveClass(/comparison-favorable/);
  await expect(details.getByRole('row',{name:/맨손근력검사/})).toContainText('3 (F)');
+ await expect(details.getByLabel('근력 등급 상승')).toHaveText('▲');
+ await expect(details.getByLabel('수동 저항 등급 하락')).toHaveText('▼');
  await expect(details.getByRole('row',{name:/기초평가/}).getByRole('cell').first().locator('li')).toHaveCount(2);
  await expect(details.getByRole('row',{name:/악력/})).toContainText('중간 기록 · 2회차');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -201,14 +219,35 @@ test('compares measured evaluations across visits and prints a concise A4 summar
  await page.getByText('출력 항목 선택',{exact:false}).click();
  await page.getByRole('checkbox',{name:/방문운동 서비스 만족도|서비스 만족도/}).uncheck();
  await page.getByRole('checkbox',{name:/근육량/}).uncheck();
+ const romChoices=page.locator('[data-report-option="rom"]');
+ await romChoices.locator(':scope > details > summary').click();
+ const ankleChoice=romChoices.locator('[data-report-option="rom/ankle"]');
+ await ankleChoice.locator(':scope > details > summary').click();
+ await ankleChoice.getByRole('checkbox',{name:'발바닥굽힘'}).uncheck();
+ await expect(ankleChoice.getByRole('checkbox',{name:'발목관절'})).toHaveJSProperty('indeterminate',true);
+ await expect(ankle.getByLabel('가동범위 +10°')).toHaveCount(2);
+ await expect(ankle.getByText('발바닥굽힘',{exact:true})).toHaveCount(0);
+ const mmtChoices=page.locator('[data-report-option="mmt"]');
+ await mmtChoices.locator(':scope > details > summary').click();
+ await mmtChoices.getByRole('checkbox',{name:'무릎관절',exact:true}).uncheck();
+ await expect(details.getByLabel('근력 등급 상승')).toHaveCount(0);
+ await expect(mmtChoices.getByRole('checkbox',{name:'맨손근력검사 · MMT',exact:true})).toHaveJSProperty('indeterminate',true);
  await expect(print).toBeDisabled();
+ await expect(page.locator('[data-report-status]')).toContainText('검토 대기');
  await reviewed.check();
+ await expect(page.locator('[data-report-status]')).toContainText('검토 완료');
  await page.getByRole('textbox',{name:'통증·관절 기능 변화'}).fill('오른쪽 어깨 움직임이 편해짐 · 재확인');
  await expect(print).toBeDisabled();
  await reviewed.check();
+ await page.emulateMedia({media:'print'});
+ await expect(scores.getByRole('columnheader',{name:'차이',exact:true})).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(ankle.getByLabel('가동범위 +10°').first()).toHaveCSS('color','rgb(165, 20, 39)');
+ await page.emulateMedia({media:'screen'});
  const {text}=await printPdf(page,testInfo,null,'assessment-comparison.pdf');
  expect(text).not.toContain('5/50점');
  expect(text).not.toContain('ASM 지수');
+ expect(text).not.toContain('발바닥굽힘');
+ expect(text).toContain('+10°');
  const firstPage=text.split('\f')[0];
  for(const value of ['총점 및 주요 측정값','28/56점','+28점','−4점','목표 달성 및 기능 변화'])expect(firstPage).toContain(value);
  for(const value of ['초기·종료 평가 비교 결과','7/10','3/10','중간 기록','항목별 측정 기록','목표 달성 및 기능 변화','오른쪽 어깨 움직임이 편해짐','부분']){
