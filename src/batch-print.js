@@ -43,8 +43,8 @@ export function openBatchPrintPicker({patient,kind,visitId,modal,active,openPrev
  const comparisonButton=document.querySelector('[data-open-comparison]');
  if(comparisonButton)comparisonButton.onclick=()=>{if(active())openComparison();};
  const all=form.querySelector('[data-batch-all]');
- const records=()=>[...form.querySelectorAll('[name=record]')];
- const input=(item,label,checked)=>`<label class="batch-print-option"><input type="checkbox" name="record" value="${e(item.id)}" ${checked?'checked':''}><span>${label}</span></label>`;
+ const records=()=>[...form.querySelectorAll('[name=record]:enabled')];
+ const input=(item,label,checked,disabled=false)=>`<label class="batch-print-option"><input type="checkbox" name="record" value="${e(item.id)}" ${checked?'checked':''} ${disabled?'disabled':''}><span>${label}</span></label>`;
  const updateCount=()=>{
   const visible=records();
   const count=visible.filter(item=>item.checked).length;
@@ -60,7 +60,7 @@ export function openBatchPrintPicker({patient,kind,visitId,modal,active,openPrev
   const markup=available.map(({visit,items})=>{
    if(exercise){
     const label=visit.chart?chartReviewLabel(chartReviewStatus(patient,visit,chartFor(visit))):'운동기록지 미작성';
-    return input(items[0],`<strong>${e(visitLabel(visit))}</strong><small>${e(label)}</small>`,visit.id===visitId);
+    return input(items[0],`<strong>${e(visitLabel(visit))}</strong><small>${e(label)}</small>`,!!visit.chart&&visit.id===visitId,!visit.chart);
    }
    return `<fieldset><legend>${e(visitLabel(visit))}</legend>${items.map(item=>input(item,e(item.label),choices.get(item.id)??true)).join('')}</fieldset>`;
   }).join('');
@@ -94,7 +94,7 @@ export function renderBatchPrint({root,patient,batch,modal}){
  const selected=new Set(batch.ids);
  const sheets=choicesFor(patient,batch.kind).flatMap(({visit,items})=>items.flatMap(item=>{
   if(!selected.has(item.id))return [];
-  if(batch.kind==='exercise')return [{markup:chartPrintSheet(patient,visit,'print-service')}];
+  if(batch.kind==='exercise')return visit.chart?[{markup:chartPrintSheet(patient,visit,'print-service')}]:[];
   const form=formFor(visit,item.key);
   const assessment=getAssessment(item.key,form.mobility);
   const summary=workflowProgress(assessment,form,summarize(assessment,form.answers,form.fields));

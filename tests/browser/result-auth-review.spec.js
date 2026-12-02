@@ -68,7 +68,7 @@ test('admin reads structured ROM and SPPB time ranges without changing the thera
  await page.locator('#rom-shoulder-flex-right').getByRole('radio',{name:'Full',exact:true}).check();
  await page.locator('#rom-shoulder-flex-left').getByRole('radio',{name:'Limited',exact:true}).check();await page.locator('#rom-shoulder-flex-left-degrees').fill('115');await expect(page.locator('[data-save-status]')).toHaveText('서버 저장 완료');
  const row=[...cloud.rows.values()][0];row.document.visits[0].forms.sppb={answers:{},fields:{'sppb-chair-time-criterion':'range-3'}};row.revision++;
- const before=JSON.stringify(row);await page.locator('#logout').click();await login(page,'admin@example.test');await page.getByRole('link',{name:'관리자',exact:true}).click();await page.locator('[data-admin-user="11111111-1111-4111-8111-111111111111"]').click();
+ const before=JSON.stringify(row);await page.locator('#logout').click();await expect(page.locator('#auth-email')).toBeVisible();await login(page,'admin@example.test');await page.getByRole('link',{name:'관리자',exact:true}).click();await page.locator('[data-admin-user="11111111-1111-4111-8111-111111111111"]').click();
  await page.locator('.admin-record > summary').click();await page.locator('.admin-record > details').first().locator(':scope > summary').click();
  const rom=page.locator('.admin-assessment').filter({has:page.locator('.clinical-result-table')});await rom.locator('summary').click();await expect(rom.locator('.clinical-result-table')).toContainText('Limited 115°');
  await expect(page.locator('#admin-detail')).toContainText('11.20–13.69초 · 3점');expect(JSON.stringify([...cloud.rows.values()][0])).toBe(before);

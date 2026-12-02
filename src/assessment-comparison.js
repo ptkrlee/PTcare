@@ -3,7 +3,7 @@ import {assessmentOrder,getAssessment,summarize} from './data.js';
 import {formFor} from './records.js';
 import {workflowProgress} from './assessment-workflow.js';
 import {computedMeasurements,measurementValueValid} from './extra-assessments.js';
-import {clinicalRows} from './musculoskeletal.js';
+import {clinicalRows,mmtGrades,masGrades} from './musculoskeletal.js';
 import {bbsTimed,criterionState} from './timed-criteria.js';
 import {spinalSurveySections} from './spinal-surveys.js';
 import {safePhoto} from './charting/service-record.js';
@@ -28,6 +28,7 @@ const item=(id,label,value)=>({id,label,value});
 function clinicalResults(assessment,fields){
  const groups=new Map();
  const key=assessment.clinicalKey;
+ const grades=key==='mmt'?mmtGrades:key==='tone'?masGrades:[];
  for(const {group,move,id,sides} of clinicalRows(key)){
   const entries=sides.flatMap(side=>{
    const sideId=id+'-'+side,raw=fields[sideId];
@@ -36,7 +37,8 @@ function clinicalResults(assessment,fields){
    const value=raw==='Limited'?(hasReading(degrees)?degrees+'°':'제한'):raw;
    const rawMethod=key==='rom'?String(fields[sideId+'-method']||''):'';
    const method=rawMethod.match(/\b[AP]ROM\b/)?.[0]||rawMethod;
-   return [{id:sideId,label:{left:'좌',right:'우',center:''}[side],value,method}];
+   const rank=grades.indexOf(String(raw));
+   return [{id:sideId,label:{left:'좌',right:'우',center:''}[side],value,method,rank,direction:key==='mmt'?1:-1}];
   });
   if(!entries.length)continue;
   if(!groups.has(group.id))groups.set(group.id,{id:group.id,label:group.label.split(' (')[0],values:[]});
@@ -99,7 +101,11 @@ function spinalResults(fields,readings,form){
  for(const [id,{label,value}] of results){
   if(id.endsWith('-direction')&&results.has(id.slice(0,-10)))continue;
   const direction=results.get(id+'-direction')?.value;
-  values.push(item(id,label,[direction,value].filter(Boolean).join(' ')));
+  const entry=item(id,label,[direction,value].filter(Boolean).join(' '));
+  if(id.startsWith('sca-pain-')&&value!=='입력 확인 필요'){
+   entry.rank=Number(fields[id]);entry.direction=-1;entry.unit='점';
+  }
+  values.push(entry);
  }
  const cv=computed.find(row=>row.key==='cv');
  if(cv)values.push(item('cv',cv.label,cv.value));
@@ -115,7 +121,15 @@ const headlineFields={
  },
  tug:{'tug-original':'TUG'},
  'one-leg':{'ols-open-right':'OLS 눈 뜸 · 우','ols-open-left':'OLS 눈 뜸 · 좌','ols-closed-right':'OLS 눈 감음 · 우','ols-closed-left':'OLS 눈 감음 · 좌'},
+ sts:{'sts-count':'STS 30초','sts-minute-count':'STS 1분','sts-five-time':'STS 5회'},
 };
+const protocolFields={
+ 'tug-original':['tug-distance','tug-pace','tug-aid','tug-assistance'],
+ 'sts-count':['sts-arms'],
+ 'sts-minute-count':['sts-minute-protocol'],
+ 'sts-five-time':['sts-five-endpoint','sts-five-arms'],
+};
+const protocol=(fields,ids)=>JSON.stringify(ids.map(id=>String(fields[id]??'')));
 const scoreLabels={mbi:'K-MBI','moca-k':'MoCA-K','moca-k2':'K-MoCA',satisfaction:'만족도'};
 function readingHighlights(assessment,fields,readings,key){
  const headlines=headlineFields[key];
@@ -127,9 +141,9 @@ function readingHighlights(assessment,fields,readings,key){
   if(spec.type!=='number'||!measurementValueValid(spec,raw)||reading.value==='입력 확인 필요'){
    return [item(id,label,reading.value)];
   }
-  const options=spec.nrs?{max:10}:{unit:'초'};
+  const options=spec.nrs?{max:10}:{unit:spec.unit};
+  if(protocolFields[id])options.basis=protocol(fields,protocolFields[id]);
   if(key==='tug'){
-   options.basis=JSON.stringify(['tug-distance','tug-pace','tug-aid','tug-assistance'].map(id=>String(fields[id]??'')));
    options.note=[fields['tug-distance']?fields['tug-distance']+'m':'',fields['tug-aid']].filter(Boolean).join(' · ');
   }
   return [metric(id,label,Number(raw),options)];
@@ -160,8 +174,14 @@ function comparisonResults(visit,key){
    highlights.push(...readingHighlights(assessment,fields,readings,key));
    const headlineIds=new Set(highlights.map(({id})=>id));
    values.push(...readings.filter(({id})=>!headlineIds.has(id)));
-   if(['grip','circumference'].includes(key)){
-    const derived=computedMeasurements(key,fields).filter(row=>!['미측정','계산 전'].includes(row.value)&&!row.label.startsWith('근감소증'));
+   if(key==='grip'){
+    for(const side of ['right','left']){
+     const trials=readings.filter(row=>row.id.startsWith('grip-'+side+'-')&&row.value!=='입력 확인 필요');
+     if(trials.length)highlights.push(metric('grip-'+side,'악력 '+(side==='right'?'우':'좌'),Math.max(...trials.map(({id})=>Number(fields[id]))),{unit:'kg',basis:protocol(fields,['grip-protocol'])}));
+    }
+   }
+   if(key==='circumference'){
+    const derived=computedMeasurements(key,fields).filter(row=>row.value!=='계산 전');
     values.unshift(...derived.map(row=>item(row.label,row.label,row.value)));
    }
   }
@@ -238,19 +258,32 @@ function pairEntries(initial=[],final=[]){
 
 const missing='<span class="comparison-empty">—</span>';
 const column=(label,visit)=>label+'<small>'+e(visit?visitLabel(visit):'회차 미선택')+'</small>';
-const scoreOrder=['basic','bbs','sppb','one-leg','fac','tug','mbi','sgds','spinal-asymmetry'];
+const scoreOrder=['basic','bbs','sppb','one-leg','fac','tug','sts','grip','mbi','sgds','spinal-asymmetry'];
 const scoreRank=key=>scoreOrder.includes(key)?scoreOrder.indexOf(key):scoreOrder.length;
+const lowerIsBetter=new Set(['sgds','ndi','rmdq','tug-original','basic-falls','sts-five-time']);
+const higherIsBetter=new Set(['bbs','sppb','fac','mbi','moca-k','moca-k2','satisfaction','sts-count','sts-minute-count','grip-right','grip-left']);
+const fallsRank={'없음':0,'1회':1,'2회 이상':2};
+
+function favorableDirection(id){
+ if(lowerIsBetter.has(id)||id.startsWith('basic-pain-')||id==='basic-before-pain')return -1;
+ if(higherIsBetter.has(id)||id.startsWith('ols-'))return 1;
+ return 0;
+}
 
 function scoreChange(initial,final){
  if(!initial||!final)return missing;
  if(initial.eligible===false||final.eligible===false)return '<small>차이 산출 보류</small>';
  if(initial.max!==final.max||initial.basis!==final.basis)return '<small>조건 다름</small>';
+ const direction=favorableDirection(final.id);
  if(initial.number===undefined||final.number===undefined){
-  return initial.id==='basic-falls'&&initial.value!==final.value?'<strong class="comparison-change">변경</strong>':missing;
+  if(final.id!=='basic-falls'||initial.value===final.value)return missing;
+  const favorable=fallsRank[final.value]<fallsRank[initial.value];
+  return `<strong class="comparison-change${favorable?' comparison-favorable':''}">${favorable?'낙상 빈도 감소':'변경'}</strong>`;
  }
  const change=Number((final.number-initial.number).toFixed(2));
  if(!change)return '<span class="comparison-unchanged">0'+e(final.unit)+'</span>';
- return '<strong class="comparison-change">'+e((change>0?'↑ +':'↓ −')+Math.abs(change)+final.unit)+'</strong>';
+ const favorable=direction*change>0;
+ return `<strong class="comparison-change${favorable?' comparison-favorable':''}"${favorable?' aria-label="긍정 방향 변화 '+e((change>0?'+':'−')+Math.abs(change)+final.unit)+'"':''}>${e((change>0?'↑ +':'↓ −')+Math.abs(change)+final.unit)}</strong>`;
 }
 
 function highlightTable(rows,initial,final){
@@ -260,16 +293,21 @@ function highlightTable(rows,initial,final){
  });
  if(!highlights.length)return '';
  const score=entry=>entry?'<strong class="comparison-score">'+e(entry.value)+'</strong>'+(entry.note?'<small>'+e(entry.note)+'</small>':''):missing;
+ const label=row=>{
+  const id=(row.initial||row.final||row.between).id,direction=favorableDirection(id);
+  const guide=id==='basic-falls'?'적을수록 양호':['tug-original','sts-five-time'].includes(id)?'짧을수록 양호':id.startsWith('ols-')?'길수록 양호':direction>0?'높을수록 양호':direction<0?'낮을수록 양호':'';
+  return e(row.label)+(guide?'<small class="comparison-direction">'+guide+'</small>':'');
+ };
  return `<section class="comparison-summary" aria-label="총점 및 주요 측정값">
   <h2>총점 및 주요 측정값</h2>
   <table class="comparison-table comparison-score-table">
    <colgroup><col class="comparison-score-name"><col><col><col class="comparison-score-change"></colgroup>
    <thead><tr><th scope="col">평가 항목</th><th scope="col">${column('초기평가',initial)}</th><th scope="col">${column('종료평가',final)}</th><th scope="col">차이</th></tr></thead>
-   <tbody>${highlights.map(row=>`<tr><th scope="row">${e(row.label)}</th>
+   <tbody>${highlights.map(row=>`<tr><th scope="row">${label(row)}</th>
     ${row.between?`<td colspan="3" class="comparison-interim">${score(row.between)} <small>중간 기록 · ${e(visitLabel(row.visit))}</small></td>`:`<td>${score(row.initial)}</td><td>${score(row.final)}</td><td>${scoreChange(row.initial,row.final)}</td>`}
    </tr>`).join('')}</tbody>
   </table>
-  <p class="comparison-legend">차이 = 종료 − 초기. —는 해당 기록 또는 비교 가능한 값이 없는 경우입니다.</p>
+  <p class="comparison-legend"><strong class="comparison-favorable">빨간색</strong>은 측정 지표상 양호한 방향의 변화입니다. 차이 = 종료 − 초기. —는 해당 기록 또는 비교 가능한 값이 없는 경우입니다.</p>
  </section>`;
 }
 
@@ -280,7 +318,9 @@ function detailReadings(pairs,side){
   const entry=pair[side];
   if(!entry)return missing;
   const different=side==='final'&&changed(pair.initial,pair.final);
-  return `<span class="${different?'comparison-changed-value':''}">${e(entry.value)}${entry.method?' <small>'+e(entry.method)+'</small>':''}</span>`;
+  const favorable=different&&pair.initial?.rank>=0&&entry.rank>=0&&(entry.rank-pair.initial.rank)*entry.direction>0;
+  const marker=favorable?` <strong class="comparison-favorable" aria-label="${entry.unit?'통증 점수 감소':entry.direction>0?'근력 등급 상승':'수동 저항 등급 하락'}">${entry.unit?'↓ −'+(pair.initial.rank-entry.rank)+entry.unit:entry.direction>0?'↑':'↓'}</strong>`:'';
+  return `<span class="${different?'comparison-changed-value':''}">${e(entry.value)}${entry.method?' <small>'+e(entry.method)+'</small>':''}</span>${marker}`;
  };
  return `<ul class="comparison-readings">${pairs.map(pair=>{
   const {initial,final,label}=pair;
@@ -307,7 +347,7 @@ function detailTable(rows,initial,final){
     </tr>`;
    }).join('')}</tbody>
   </table>
-  <p class="comparison-legend">굵게 밑줄 친 값은 초기와 다른 종료 기록입니다. AROM은 능동, PROM은 수동 가동범위입니다. —는 미기록입니다.</p>
+  <p class="comparison-legend">밑줄은 달라진 종료 기록이며, 빨간 화살표는 지표상 양호한 방향입니다. AROM은 능동, PROM은 수동 가동범위입니다. —는 미기록입니다.</p>
  </section>`;
 }
 
@@ -329,20 +369,28 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
  const visits=measuredVisits(patient);
  const previous=root.querySelector('[data-comparison-patient]');
  const goalInputs='.comparison-goals textarea, .comparison-goals select';
- const goals=previous?.dataset.comparisonPatient===patient.id?[...previous.querySelectorAll(goalInputs)].map(input=>input.value):[];
+ const samePatient=previous?.dataset.comparisonPatient===patient.id;
+ const goals=samePatient?[...previous.querySelectorAll(goalInputs)].map(input=>input.value):[];
+ const excluded=new Set(samePatient?[...previous.querySelectorAll('[data-report-item]:not(:checked)')].map(input=>input.value):[]);
  const initialIndex=Math.max(0,visits.findIndex(visit=>visit.id===selection?.initialId));
  const options=(list,selectedId)=>list.map(visit=>`<option value="${e(visit.id)}" ${visit.id===selectedId?'selected':''}>${e(visitLabel(visit))}</option>`).join('');
  root.innerHTML=`<main class="result-page assessment-comparison">
   <div class="result-toolbar batch-print-toolbar">
    <a class="button secondary" href="${e(returnHash)}">${icon('back')} 돌아가기</a>
-   <button class="button primary" type="button" data-comparison-print data-inline-action ${visits.length?'':'disabled'}>${icon('print')} 인쇄 / PDF 저장</button>
+   <button class="button primary" type="button" data-comparison-print data-inline-action disabled>${icon('print')} 인쇄 / PDF 저장</button>
   </div>
+  <p class="comparison-print-locked">출력할 항목을 선택한 뒤 치료사 검토를 완료해 주세요.</p>
   <article class="result-sheet comparison-sheet" data-comparison-patient="${e(patient.id)}">
    <header class="comparison-header"><span>PTcare</span><h1>초기·종료 평가 비교 결과</h1><p>${e(patient.identity.name)} · ${e(patient.identity.birth)}</p></header>
    ${visits.length?`<div class="comparison-controls comparison-selects">
     <label>초기평가 회차<select data-comparison-initial>${options(visits,visits[initialIndex].id)}</select></label>
     <label>종료평가 회차<select data-comparison-final></select></label>
-   </div><div data-comparison-results><div data-comparison-summary></div><div data-comparison-details></div>${goalTable()}</div>`:'<p class="empty-state">비교할 측정 기록이 없습니다.</p>'}
+   </div><section class="comparison-review comparison-controls" aria-label="출력 전 치료사 검토">
+    <h2>출력 전 치료사 검토</h2>
+    <details><summary>출력 항목 선택 <span data-report-count aria-live="polite"></span></summary><div data-report-checklist></div></details>
+    <label class="comparison-review-confirm"><input type="checkbox" data-report-reviewed> 선택한 결과를 검토했습니다</label>
+   </section><p class="comparison-review-mark" hidden>치료사 출력 검토 완료</p>
+   <div data-comparison-results><div data-comparison-summary></div><div data-comparison-details></div>${goalTable()}<p data-report-empty class="empty-state" hidden>출력할 평가 항목을 선택해 주세요.</p></div>`:'<p class="empty-state">비교할 측정 기록이 없습니다.</p>'}
   </article>
  </main>`;
  if(!visits.length)return;
@@ -351,6 +399,31 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
  const summaryArea=root.querySelector('[data-comparison-summary]');
  const detailsArea=root.querySelector('[data-comparison-details]');
  const goalArea=root.querySelector('.comparison-goals');
+ const checklist=root.querySelector('[data-report-checklist]');
+ const reviewed=root.querySelector('[data-report-reviewed]');
+ const button=root.querySelector('[data-comparison-print]');
+ const page=root.querySelector('.assessment-comparison');
+ const mark=root.querySelector('.comparison-review-mark');
+ let rows=[],selectedCount=0;
+ const reflectReview=()=>{
+  const approved=reviewed.checked&&selectedCount>0;
+  page.toggleAttribute('data-reviewed',approved);
+  mark.hidden=!approved;
+  button.disabled=!approved;
+ };
+ const invalidateReview=()=>{reviewed.checked=false;reflectReview();};
+ function renderChosen(initial,final){
+  const chosen=rows.filter(row=>!excluded.has(row.key));
+  selectedCount=new Set(chosen.map(row=>row.key)).size;
+  summaryArea.innerHTML=highlightTable(chosen,initial,final);
+  detailsArea.innerHTML=detailTable(chosen,initial,final);
+  (summaryArea.firstElementChild?summaryArea:detailsArea).after(goalArea);
+  goalArea.hidden=excluded.has('goals');
+  root.querySelector('[data-report-empty]').hidden=!!selectedCount;
+  root.querySelector('[data-report-count]').textContent=`${selectedCount}개 평가 선택`;
+  reviewed.disabled=!selectedCount;
+  invalidateReview();
+ }
  const updateFinal=(selectedId)=>{
   const remaining=visits.slice(initialSelect.selectedIndex+1);
   const target=remaining.find(visit=>visit.id===selectedId)||(selectedId===''?null:remaining.at(-1));
@@ -360,10 +433,17 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
  const updateTable=()=>{
   const initial=visits[initialSelect.selectedIndex],finalIndex=visits.findIndex(visit=>visit.id===finalSelect.value);
   const final=visits[finalIndex],between=final?visits.slice(initialSelect.selectedIndex+1,finalIndex):[];
-  const rows=comparisonRows(initial,final,between);
-  summaryArea.innerHTML=highlightTable(rows,initial,final);
-  detailsArea.innerHTML=detailTable(rows,initial,final);
-  (summaryArea.firstElementChild?summaryArea:detailsArea).after(goalArea);
+  rows=comparisonRows(initial,final,between);
+  const labels=new Map(rows.map(row=>[row.key,row.title]));
+  labels.set('goals','목표 달성 및 기능 변화');
+  checklist.innerHTML=[...labels].map(([id,label])=>`<label><input type="checkbox" data-report-item value="${e(id)}" ${excluded.has(id)?'':'checked'}> ${e(label)}</label>`).join('');
+  checklist.onchange=event=>{
+   const input=event.target;
+   if(!input.matches('[data-report-item]'))return;
+   if(input.checked)excluded.delete(input.value);else excluded.add(input.value);
+   renderChosen(initial,final);
+  };
+  renderChosen(initial,final);
   onSelection({initialId:initial.id,finalId:final?.id||''});
  };
  initialSelect.onchange=()=>{updateFinal(finalSelect.value);updateTable();};
@@ -372,11 +452,11 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
  updateTable();
  [...root.querySelectorAll(goalInputs)].forEach((input,index)=>{
   if(goals[index]!==undefined)input.value=goals[index];
-  const updateGoal=()=>{input.nextElementSibling.textContent=input.value.trim()||'—';};
+  const updateGoal=()=>{input.nextElementSibling.textContent=input.value.trim()||'—';invalidateReview();};
   input.addEventListener('input',updateGoal);
   input.addEventListener('change',updateGoal);
   updateGoal();
  });
- const button=root.querySelector('[data-comparison-print]');
- button.onclick=()=>printWhenReady(root,button);
+ reviewed.onchange=reflectReview;
+ button.onclick=async()=>{await printWhenReady(root,button);reflectReview();};
 }

@@ -1,3 +1,4 @@
+import {resultQuickFacts} from './result-quick-facts.js';
 import {escape as e} from './icons.js';
 import {computedMeasurements,measurementValueValid} from './extra-assessments.js';
 import {spinalCoverFields,spinalSurveySections} from './spinal-surveys.js';
@@ -45,7 +46,11 @@ export function spinalResultSections(assessment,form,patient){
   }).join('')}
   ${average?`<div class="spinal-result-reading"><h4>평균</h4><strong>${e(scores.get('cv')?.value||'계산 전')}</strong></div>`:''}
  </div></div>`;
- return section('기본 정보',definitions(basicFields.filter(([,value])=>value)))
+ return resultQuickFacts([
+  ['NDI',neckTotal?.value||(neckAnswered.length?neckTitle:'')],
+  ['RMDQ',backTotal?.value],
+  ['CV 평균',scores.get('cv')?.value],
+ ])+section('기본 정보',definitions(basicFields.filter(([,value])=>value)))
   +section(pain.title,definitions(pain.fields.map(field=>[field.label,valueOf(field)]).filter(([,value])=>value)))
   +`<div class="spinal-result-surveys">${survey(neck.title,neckTitle,neckItems.length?definitions(neckItems):'')}
   ${survey(back.title,backTitle,selected.length?`<ul class="spinal-result-checks">${selected.map(option=>`<li>${e(option)}</li>`).join('')}</ul>`:'')}</div>`

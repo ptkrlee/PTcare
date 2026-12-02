@@ -133,6 +133,7 @@ test('compares measured evaluations across visits and prints a concise A4 summar
    bbs:fullScore('bbs',()=>2),
    mbi:fullScore('mbi',item=>item.options[0].score,'walking'),
    sgds:answered('sgds-0',0),
+   tug:fields({'tug-original':20,'tug-aid':'지팡이'}),
    satisfaction:answered('satisfaction-0',5),
   };
  });
@@ -160,6 +161,10 @@ test('compares measured evaluations across visits and prints a concise A4 summar
  await expect(cells(/^BBS /).first()).toHaveText('0/56점');
  await expect(cells(/^BBS /).nth(1)).toHaveText('28/56점');
  await expect(cells(/^BBS /).last()).toHaveText('↑ +28점');
+ await expect(cells(/^BBS /).last().locator('.comparison-favorable')).toHaveCSS('color','rgb(165, 20, 39)');
+ await expect(cells(/NRS 동작/).last().locator('.comparison-favorable')).toHaveCount(1);
+ await expect(cells(/^TUG /).last()).toHaveText('↑ +4초');
+ await expect(cells(/^TUG /).last().locator('.comparison-favorable')).toHaveCount(0);
  await expect(cells(/^SPPB /).first()).toContainText('이전 수기 1/3문항');
  await expect(cells(/^K-MBI /).first()).toContainText('5/90점');
  await expect(cells(/^K-MBI /).last()).toHaveText('조건 다름');
@@ -184,7 +189,26 @@ test('compares measured evaluations across visits and prints a concise A4 summar
  await final.selectOption(doc.visits[2].id);
  await page.getByRole('textbox',{name:'통증·관절 기능 변화'}).fill('오른쪽 어깨 움직임이 편해짐');
  await page.getByRole('combobox',{name:'통증·관절 달성 여부'}).selectOption('부분');
+ const print=page.getByRole('button',{name:'인쇄 / PDF 저장'});
+ const reviewed=page.getByRole('checkbox',{name:'선택한 결과를 검토했습니다'});
+ await expect(print).toBeDisabled();
+ await page.emulateMedia({media:'print'});
+ await expect(page.locator('.comparison-sheet')).toBeHidden();
+ await expect(page.locator('.comparison-print-locked')).toBeVisible();
+ await page.emulateMedia({media:'screen'});
+ await reviewed.check();
+ await expect(print).toBeEnabled();
+ await page.getByText('출력 항목 선택',{exact:false}).click();
+ await page.getByRole('checkbox',{name:/방문운동 서비스 만족도|서비스 만족도/}).uncheck();
+ await page.getByRole('checkbox',{name:/근육량/}).uncheck();
+ await expect(print).toBeDisabled();
+ await reviewed.check();
+ await page.getByRole('textbox',{name:'통증·관절 기능 변화'}).fill('오른쪽 어깨 움직임이 편해짐 · 재확인');
+ await expect(print).toBeDisabled();
+ await reviewed.check();
  const {text}=await printPdf(page,testInfo,null,'assessment-comparison.pdf');
+ expect(text).not.toContain('5/50점');
+ expect(text).not.toContain('ASM 지수');
  const firstPage=text.split('\f')[0];
  for(const value of ['총점 및 주요 측정값','28/56점','+28점','−4점','목표 달성 및 기능 변화'])expect(firstPage).toContain(value);
  for(const value of ['초기·종료 평가 비교 결과','7/10','3/10','중간 기록','항목별 측정 기록','목표 달성 및 기능 변화','오른쪽 어깨 움직임이 편해짐','부분']){
@@ -231,6 +255,8 @@ test('keeps print actions discoverable and the chosen visit across therapist scr
  await page.locator('[data-patient-area=assessments]').click();
  const visitSelect=page.getByRole('combobox',{name:'회차 선택',exact:true});
  await expect(visitSelect).toHaveValue(doc.visits[2].id);
+ await expect(visitSelect.locator('option:enabled')).toHaveCount(2);
+ await expect(visitSelect.locator(`option[value="${doc.visits[1].id}"]`)).toHaveCount(0);
  await page.locator('[data-tab=bbs]').click();
  await visitSelect.selectOption(doc.visits[0].id);
  await expect(page.locator('#assessment-title')).toContainText('BBS');
@@ -267,4 +293,34 @@ test('keeps print actions discoverable and the chosen visit across therapist scr
   await page.setViewportSize({width,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
+});
+
+test('deletes only the selected exercise chart and keeps assessed visit data',async({page,context})=>{
+ const doc=await setup(page,context,p=>{
+  p.visits[0].forms.bbs={...newForm(),answers:{'bbs-0':0}};
+  p.visits[0].chart={serviceDate:p.visits[0].date,subjective:'삭제할 운동 기록'};
+  p.visits[1].chart={serviceDate:p.visits[1].date,subjective:'보존할 운동 기록'};
+ });
+ const base=`/patients/${doc.id}/visits/${doc.visits[0].id}`;
+ await page.evaluate(hash=>location.hash=hash,base+'/charting');
+ const remove=page.locator('#delete-chart');
+ await remove.click();
+ await page.getByRole('button',{name:'취소',exact:true}).click();
+ await expect(page.locator('[data-chart-field=subjective]')).toHaveValue('삭제할 운동 기록');
+ await remove.click();
+ await page.locator('#confirm-delete-chart').click();
+ await expect(remove).toBeHidden();
+ await expect(page.locator('[data-chart-field=subjective]')).toHaveValue('');
+ await expect(page.locator('[data-save-status]')).toHaveText('서버 저장 완료');
+ await page.reload();
+ await expect(remove).toBeHidden();
+ await page.getByRole('button',{name:'운동기록지 회차 일괄 인쇄',exact:true}).click();
+ const picker=page.locator('#app-dialog');
+ await expect(picker.getByRole('checkbox',{name:/1회차.*미작성/})).toBeDisabled();
+ await expect(picker.getByRole('checkbox',{name:/2회차.*검토 미완료/})).toBeEnabled();
+ await picker.getByRole('button',{name:'닫기'}).click();
+ await page.getByRole('combobox',{name:'회차 선택'}).selectOption(doc.visits[1].id);
+ await expect(page.locator('[data-chart-field=subjective]')).toHaveValue('보존할 운동 기록');
+ await page.evaluate(hash=>location.hash=hash,base+'/assessments/bbs');
+ await expect(page.locator('#bbs-0-4')).toBeChecked();
 });

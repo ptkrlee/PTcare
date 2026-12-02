@@ -1,4 +1,5 @@
 import {escape as e,icon} from './icons.js';
+import {recordedAssessmentKeys} from './assessment-history.js';
 export const orderedVisits=patient=>[...patient.visits].sort((a,b)=>a.sequence-b.sequence);
 export const visitLabel=visit=>visit.sequence+'회차 · '+visit.date;
 
@@ -13,8 +14,11 @@ export function patientNavigation(patient,{visitId,assessmentKey='basic',active=
  return `<nav class="patient-navigation" aria-label="대상자 관리 분야">${links.map(([key,symbol,label,path])=>`<a class="patient-area ${active===key?'active':''}" data-patient-area="${key}" href="#${path}" aria-current="${active===key?'page':'false'}">${icon(symbol)}<span>${e(label)}</span></a>`).join('')}</nav>`;
 }
 
-export function visitSelect(patient,visitId,id){
- return `<label for="${id}">회차 선택<select id="${id}">${orderedVisits(patient).reverse().map(visit=>`<option value="${e(visit.id)}" ${visit.id===visitId?'selected':''}>${e(visitLabel(visit))}</option>`).join('')}</select></label>`;
+export function visitSelect(patient,visitId,id,{assessedOnly=false}={}){
+ const visits=orderedVisits(patient).reverse().filter(visit=>!assessedOnly||recordedAssessmentKeys(visit).length);
+ const current=patient.visits.find(visit=>visit.id===visitId);
+ const draft=current&&!visits.includes(current)?`<option selected disabled>평가 작성 중 · ${e(visitLabel(current))}</option>`:'';
+ return `<label for="${id}">회차 선택<select id="${id}">${draft}${visits.map(visit=>`<option value="${e(visit.id)}" ${visit.id===visitId?'selected':''}>${e(visitLabel(visit))}</option>`).join('')}</select></label>`;
 }
 
 export function patientPrintActions({temporary=false}={}){
