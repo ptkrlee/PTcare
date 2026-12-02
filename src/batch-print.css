@@ -35,7 +35,7 @@
 .comparison-header p {margin:4px 0;color:#435d70}
 .comparison-selects {display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
 .comparison-selects label {flex:1 1 160px;font-weight:700}
-.comparison-sheet select,.comparison-sheet textarea {
+.comparison-sheet select,.comparison-sheet textarea,.comparison-sheet .comparison-printed-goal {
  display:block;
  width:100%;
  min-width:0;
@@ -98,7 +98,7 @@
 .comparison-goals {margin-top:20px}
 .comparison-goals h2 {margin:0 0 8px;font-size:1.05rem}
 .comparison-goals p {margin:0 0 8px;font-size:.85rem}
-.comparison-printed-goal {display:none;white-space:pre-wrap}
+.comparison-sheet .comparison-printed-goal {display:none;min-height:2.4em;white-space:pre-wrap}
 
 @media screen and (max-width:520px) {
  .comparison-table {font-size:.76rem}
@@ -109,28 +109,8 @@
 }
 
 @media print {
- .comparison-sheet {font-size:9pt}
- .comparison-header {padding-top:5px;margin-bottom:8px}
- .comparison-header h1 {font-size:16pt}
  .comparison-controls,.comparison-goals textarea,.comparison-goals select {display:none!important}
- .comparison-printed-goal {display:inline}
- .comparison-table {font-size:9pt;line-height:1.3}
- .comparison-table th,.comparison-table td {padding:4px 5px;border-color:#838e99}
- .comparison-table thead {display:table-header-group}
- .comparison-table thead th,.comparison-table tbody th,.comparison-interim {
-  background:#fff;
-  color:#000;
- }
- .comparison-table tr {break-inside:avoid}
- .comparison-summary,.comparison-detail {margin-top:10px}
- .comparison-summary h2,.comparison-detail h2 {font-size:11pt;break-after:avoid}
- .comparison-score-table th,.comparison-score-table td {padding:3px 5px}
- .comparison-score-table .comparison-score {color:#000}
- .comparison-changed-value,.comparison-change {color:#000}
- .comparison-readings li + li {margin-top:1px;padding-top:1px}
- .comparison-goals {margin-top:11px}
- .comparison-goals h2 {font-size:11pt;break-after:avoid}
- .comparison-sheet .comparison-legend {font-size:8pt}
+ .comparison-sheet .comparison-printed-goal {display:block}
 }
 
 .batch-print-scope {

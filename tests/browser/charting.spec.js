@@ -23,7 +23,7 @@ test('patient charting has all examples, separates plan from actual, generates a
  await expect(page.locator('.result-title')).toContainText('치료사 검토 완료');
  await expect.poll(()=>page.evaluate(()=>window.printCalls)).toBe(1);
  await page.locator('.result-toolbar a').click();
- await page.locator('a[href$="/print-note"]').click();await expect(page.locator('.result-title')).toContainText('치료사 검토 완료');await page.emulateMedia({media:'print'});await expect(page.locator('.progress-note-print')).toHaveCSS('color','rgb(0, 0, 0)');await page.pdf({path:'/tmp/ptcare-progress-note.pdf',format:'A4'});await page.emulateMedia({media:'screen'});
+ await page.locator('a[href$="/print-note"]').click();await expect(page.locator('.result-title')).toContainText('치료사 검토 완료');const note=page.locator('.progress-note-print'),color=await note.evaluate(el=>getComputedStyle(el).color);await page.emulateMedia({media:'print'});await expect(note).toHaveCSS('color',color);await page.pdf({path:'/tmp/ptcare-progress-note.pdf',format:'A4'});await page.emulateMedia({media:'screen'});
  await page.locator('.result-toolbar a').click();await field(page,'response').fill('추가로 확인한 반응');await expect(page.locator('[data-note-state]')).toContainText('변경됨');await expect(page.locator('[data-chart-review]')).toHaveText('치료사 재검토 필요');await page.locator('#review-note').click();await expect(page.locator('#chart-validation')).toContainText('다시 생성');await expect(page.locator('.chart-history')).toContainText('검토본');
 });
 test('recommendations are blocked until confirmed and cannot silently replace the selected plan',async({page,context})=>{

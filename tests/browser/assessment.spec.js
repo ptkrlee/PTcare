@@ -28,8 +28,9 @@ test('skipped versus zero, later completion, result, print contrast and preserve
  await expect(page.locator('#bbs-0-skip')).toBeChecked();
  await page.locator('.score-card .result-button').click();await expect(page.locator('.result-sheet')).toContainText('미완료 · 부분 점수');
  await expect(page.locator('.result-table tbody tr').nth(0)).toContainText('미평가 · 다음에 하기');await expect(page.locator('.result-table tbody tr').nth(1).locator('td').last()).toHaveText('0');
+ const table=page.locator('.result-table'),color=await table.evaluate(el=>getComputedStyle(el).color);
  await page.emulateMedia({media:'print'});await expect(page.locator('.save-bar')).toBeHidden();
- expect(await page.locator('.result-table').evaluate(el=>getComputedStyle(el).color)).toBe('rgb(0, 0, 0)');
+ await expect(table).toHaveCSS('color',color);
  await page.pdf({path:'/tmp/ptcare-records-result.pdf',format:'A4'});await page.emulateMedia({media:'screen'});
  await page.locator('.result-toolbar a').click();await chooseAll(page,0);await expect(total(page)).toHaveText('56');
  await page.locator('.score-card .result-button').click();await expect(page.locator('.result-score')).toContainText('평가 총점');

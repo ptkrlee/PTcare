@@ -123,45 +123,48 @@
   border-bottom:1px solid #c3a66d;
  }
 
- .result-sheet {border-color:var(--service-silver);box-shadow:0 10px 30px #1a34531a}
- .result-sheet :is(.result-header,.comparison-header) {
-  background:var(--service-gradient);
-  border:0;
-  border-bottom:2px solid var(--service-gold);
-  border-radius:8px 8px 3px 3px;
-  padding:11px 14px;
-  color:#fff;
- }
- .result-header .result-brand,.comparison-header span {color:var(--service-gold-light)}
- .comparison-header :is(h1,p) {color:white}
- .result-title h1 {color:var(--service-ink);font-weight:800}
- .result-title p {color:#41566f}
- .result-person {background:var(--service-metal)}
- .result-score {background:var(--service-metal);border-left:3px solid var(--service-gold)}
- .result-score strong {color:var(--service-ink);font-weight:800;font-variant-numeric:tabular-nums}
- .result-sheet :is(.result-table,.comparison-table) thead th {background:var(--service-gradient);color:#fff}
- .comparison-table tbody th {background:#f0f4f9}
- .comparison-score-table .comparison-score {color:var(--service-ink)}
- .comparison-score-table .comparison-change:not(.comparison-favorable) {background:#eef2f7;color:#263d58}
- .comparison-goals h2,.comparison-detail h2,.comparison-summary h2 {border-left:3px solid var(--service-gold);padding-left:8px}
 }
 
+.result-sheet {border-color:var(--service-silver);box-shadow:0 10px 30px #1a34531a}
+.result-sheet :is(.result-header,.comparison-header) {
+ background:var(--service-gradient);
+ border:0;
+ border-bottom:2px solid var(--service-gold);
+ border-radius:8px 8px 3px 3px;
+ padding:11px 14px;
+ color:#fff;
+}
+.result-header .result-brand,.comparison-header span {color:var(--service-gold-light)}
+.comparison-header :is(h1,p) {color:white}
+.result-title h1 {color:var(--service-ink);font-weight:800}
+.result-title p {color:#41566f}
+.result-person {background:var(--service-metal)}
+.result-score {background:var(--service-metal);border-left:3px solid var(--service-gold)}
+.result-score strong {color:var(--service-ink);font-weight:800;font-variant-numeric:tabular-nums}
+.result-sheet :is(.result-table,.comparison-table) thead th {background:var(--service-gradient);color:#fff}
+.comparison-table tbody th {background:#f0f4f9}
+.comparison-score-table .comparison-score {color:var(--service-ink)}
+.comparison-score-table .comparison-change:not(.comparison-favorable) {background:#eef2f7;color:#263d58}
+.comparison-goals h2,.comparison-detail h2,.comparison-summary h2 {border-left:3px solid var(--service-gold);padding-left:8px}
+
+@page {size:A4;margin:10mm}
+
 @media print {
+ body {background:#fff!important}
+ .site-header,.save-bar,.sync-issues,.patient-navigation,.mobile-score,.patient-print-actions,.assessment-workspace-tools,
+ .result-toolbar,.capture-note,.print-fit-note,.clinical-evidence,#processing-dialog,.action-error-toast {display:none!important}
+ body:has(#processing-dialog[open]) #app {opacity:1}
+ .result-page {max-width:none;margin:0;padding:0}
+ .result-sheet {max-width:none;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .comparison-sheet {border:0;padding:0}
+ .one-page-sheet {width:190mm;margin:0}
+ .result-sheet :is(.result-header,.comparison-header,.result-title) {break-inside:avoid;break-after:avoid}
+ .result-sheet :is(.result-person,.result-score,.result-quick-facts,.result-drawings,.spinal-result-section,figure,.service-photo-print,.program-print-exercise) {break-inside:avoid}
+ .result-sheet :is(h2,h3) {break-after:avoid}
+ .result-sheet thead {display:table-header-group}
+ .result-sheet tfoot {display:table-row-group}
+ .result-sheet tr {break-inside:avoid}
+ .progress-note-print {orphans:3;widows:3}
  .assessment-comparison:not([data-reviewed]) .comparison-sheet {display:none!important}
  .assessment-comparison:not([data-reviewed]) .comparison-print-locked {display:block}
- .result-sheet :is(.result-header,.comparison-header) {
-  border-top:2pt solid var(--service-navy);
-  border-bottom:.75pt solid var(--service-gold);
-  padding-block:4pt;
- }
- .result-sheet :is(.result-header,.comparison-header,.result-score,.result-person,.result-quick-facts > div,.result-table th,.comparison-table th,.service-print-table th,.comparison-interim,.spinal-result-section,.spinal-result-section h2,.spinal-result-reading,.basic-print-panel,.plan-reflection,.comparison-changed-value,.comparison-change) {background:transparent!important}
- .result-sheet .result-score {border-left:2pt solid var(--service-gold)}
- .result-quick-facts {gap:4pt;margin:5pt 0}
- .result-quick-facts > div {flex-basis:70pt;padding:3pt 5pt;border-color:#b5c2d1;border-left-color:var(--service-gold)}
- .result-quick-facts dt,.result-quick-facts dd {font-size:8pt}
- .result-quick-facts dd {margin-top:1pt}
- .result-sheet :is(.result-table,.comparison-table) thead th {border-bottom:1pt solid var(--service-navy)}
- .comparison-review-mark {margin:5pt 0}
- .result-sheet .comparison-favorable {color:var(--result-positive)!important;print-color-adjust:exact}
- .comparison-change.comparison-favorable {border-color:var(--result-positive);background:transparent}
 }

@@ -239,17 +239,28 @@ test('compares measured evaluations across visits and prints a concise A4 summar
  await page.getByRole('textbox',{name:'통증·관절 기능 변화'}).fill('오른쪽 어깨 움직임이 편해짐 · 재확인');
  await expect(print).toBeDisabled();
  await reviewed.check();
+ await page.setViewportSize({width:1280,height:900});
+ const appearance=()=>page.locator('.comparison-header,.comparison-header h1,.comparison-table thead th,.comparison-score,.comparison-change,.comparison-changed-value').evaluateAll(nodes=>nodes.map(node=>{
+  const style=getComputedStyle(node);
+  return [style.backgroundImage,style.backgroundColor,style.color,style.fontSize,style.fontWeight];
+ }));
+ const webAppearance=await appearance();
+ expect(webAppearance[0][0]).toContain('linear-gradient');
  await page.emulateMedia({media:'print'});
- await expect(scores.getByRole('columnheader',{name:'차이',exact:true})).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ expect(await appearance()).toEqual(webAppearance);
+ await expect(page.locator('.comparison-sheet')).toHaveCSS('print-color-adjust','exact');
+ await expect(page.getByRole('region',{name:'출력 전 치료사 검토'})).toBeHidden();
  await expect(ankle.getByLabel('가동범위 +10°').first()).toHaveCSS('color','rgb(165, 20, 39)');
  await page.emulateMedia({media:'screen'});
- const {text}=await printPdf(page,testInfo,null,'assessment-comparison.pdf');
+ const {path,text}=await printPdf(page,testInfo,null,'assessment-comparison.pdf');
+ const pageCount=Number(execFileSync('pdfinfo',[path],{encoding:'utf8'}).match(/^Pages:\s+(\d+)/m)[1]);
+ expect(text.split('\f').filter(page=>page.trim())).toHaveLength(pageCount);
  expect(text).not.toContain('5/50점');
  expect(text).not.toContain('ASM 지수');
  expect(text).not.toContain('발바닥굽힘');
  expect(text).toContain('+10°');
  const firstPage=text.split('\f')[0];
- for(const value of ['총점 및 주요 측정값','28/56점','+28점','−4점','목표 달성 및 기능 변화'])expect(firstPage).toContain(value);
+ for(const value of ['총점 및 주요 측정값','28/56점','+28점','−4점'])expect(firstPage).toContain(value);
  for(const value of ['초기·종료 평가 비교 결과','7/10','3/10','중간 기록','항목별 측정 기록','목표 달성 및 기능 변화','오른쪽 어깨 움직임이 편해짐','부분']){
   expect(text).toContain(value);
  }

@@ -7,6 +7,10 @@ const aligned=async page=>{
  const bad=await page.locator('.result-sheet th,.result-sheet td,.result-title,.result-person dd,.result-comment p,.result-measurements dd,.result-score>div:last-child').evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).textAlign!=='left').map(n=>({text:n.textContent,align:getComputedStyle(n).textAlign})));
  expect(bad).toEqual([]);
 };
+const reportAppearance=page=>page.locator('.result-header,.result-title h1,.result-person,.result-score,.result-sheet th,.result-quick-facts dd,.spinal-result-section h2').evaluateAll(nodes=>nodes.map(node=>{
+ const style=getComputedStyle(node);
+ return [style.color,style.backgroundImage,style.backgroundColor,style.fontSize,style.fontWeight];
+}));
 test('every assessment result stays left aligned on screen and A4 print, including central ROM and MoCA scores',async({page,context})=>{
  test.setTimeout(90000);
  const cloud=mockCloud();await cloud.attach(context);await login(page);await patient(page);
@@ -17,7 +21,11 @@ test('every assessment result stays left aligned on screen and A4 print, includi
  for(const key of assessmentOrder){
   await page.goto(assessmentURL+'/'+key+'/result');await expect(page.locator('.result-sheet')).toBeVisible();
   await aligned(page);await page.setViewportSize({width:390,height:844});await aligned(page);await page.setViewportSize({width:1280,height:900});
+  const appearance=await reportAppearance(page);
+  expect(appearance[0][1]).toContain('linear-gradient');
   await page.emulateMedia({media:'print'});await aligned(page);
+  expect(await reportAppearance(page)).toEqual(appearance);
+  await expect(page.locator('.result-sheet')).toHaveCSS('print-color-adjust','exact');
   const path='/tmp/ptcare-review-'+key+'.pdf';await page.pdf({path,format:'A4',preferCSSPageSize:true});
   expect(execFileSync('pdfinfo',[path],{encoding:'utf8'})).toMatch(/Pages:\s+1\b/);
   if(key==='rom')await page.screenshot({path:'/tmp/ptcare-review-rom-print.png',fullPage:true});

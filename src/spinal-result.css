@@ -55,22 +55,3 @@
  .spinal-result-surveys {grid-template-columns: 1fr}
  .spinal-result-grid {grid-template-columns: repeat(auto-fit,minmax(83px,1fr))}
 }
-@media print {
- .spinal-result .spinal-result-section {margin: 5px 0; border-radius: 3px; break-inside: avoid}
- .spinal-result .spinal-result-section h2 {font-size: 9pt; padding: 2px 5px; border-bottom: 1px solid #b8cbc9}
- .spinal-result .spinal-result-content {padding: 3px 5px}
- .spinal-result .spinal-result-values {grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0 6px}
- .spinal-result .spinal-result-values div {padding: 1px 0}
- .spinal-result .spinal-result-surveys {gap: 5px}
- .spinal-result .spinal-result-surveys .spinal-result-values {grid-template-columns: repeat(2,minmax(0,1fr))}
- .spinal-result .spinal-result-survey {margin: 0}
- .spinal-result .spinal-result-score {font-size: 9pt; margin-bottom: 2px}
- .spinal-result .spinal-result-checks {font-size: 7.5pt; line-height: 1.25}
- .spinal-result .spinal-result-checks li {padding-bottom: 0}
- .spinal-result .spinal-result-group + .spinal-result-group {margin-top: 4px}
- .spinal-result .spinal-result-group h3 {font-size: 8pt; margin: 0 0 2px}
- .spinal-result .spinal-result-grid {gap: 4px}
- .spinal-result .spinal-result-reading {padding: 2px 4px}
- .spinal-result .spinal-result-photo {margin-top: 2px}
- .spinal-result .spinal-result-photo img {height: 20mm}
-}
