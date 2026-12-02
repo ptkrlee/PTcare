@@ -3,18 +3,18 @@ import {formFor} from './records.js';
 import {recordedAssessmentKeys} from './assessment-history.js';
 import {workflowProgress} from './assessment-workflow.js';
 import {assessmentPrintSheet,bindAssessmentPrintSheet} from './assessment-result.js';
+import {renderAssessmentComparison} from './assessment-comparison.js';
 import {chartPrintSheet} from './charting/ui.js';
+import {chartFor,chartReviewLabel,chartReviewStatus} from './charting/engine.js';
+import {orderedVisits,visitLabel} from './patient-navigation.js';
 import {printWhenReady} from './one-page.js';
 import {escape as e,icon} from './icons.js';
 
 const captions={exercise:'운동기록지 회차 일괄 인쇄',assessment:'평가 결과 일괄 인쇄'};
 
-function choicesFor(patient,kind,visitId=''){
- return [...patient.visits].sort((a,b)=>a.sequence-b.sequence).flatMap(visit=>{
-  if(kind==='exercise')return [{visit,items:[{
-   id:visit.id,label:visit.chart?'운동기록지':'운동기록지 · 입력 기록 없음',
-  }]}];
-  if(visitId&&visit.id!==visitId)return [];
+function choicesFor(patient,kind){
+ return orderedVisits(patient).flatMap(visit=>{
+  if(kind==='exercise')return [{visit,items:[{id:visit.id}]}];
   const items=recordedAssessmentKeys(visit).map(key=>({
    id:visit.id+'/'+key,key,label:getAssessment(key,formFor(visit,key).mobility).title,
   }));
@@ -22,48 +22,77 @@ function choicesFor(patient,kind,visitId=''){
  });
 }
 
-export function openBatchPrintPicker({patient,kind,visitId,modal,active,openPreview}){
- const groups=choicesFor(patient,kind,visitId);
+export function openBatchPrintPicker({patient,kind,visitId,modal,active,openPreview,openComparison}){
+ const groups=choicesFor(patient,kind);
  const exercise=kind==='exercise';
- const visitTitle=visit=>e(visit.sequence)+'회차 · '+e(visit.date);
- const input=(item,label,checked)=>`<label class="batch-print-option"><input type="checkbox" name="record" value="${e(item.id)}" ${checked?'checked':''}><span>${label}</span></label>`;
- const groupsHtml=groups.map(({visit,items})=>exercise
-  ?input(items[0],`<strong>${visitTitle(visit)}</strong><small>${e(items[0].label)}</small>`,visit.id===visitId)
-  :`<fieldset><legend>${visitTitle(visit)}</legend>${items.map(item=>input(item,e(item.label),true)).join('')}</fieldset>`).join('');
- modal(`<h2>${captions[kind]}</h2><p>${e(patient.identity.name)}</p>${groups.length?`<form id="batch-print-form">
-  <div class="batch-print-picker"><label class="batch-print-option"><input type="checkbox" data-batch-all><strong>전체 선택</strong></label>
-  <div class="batch-print-options">${groupsHtml}</div></div>
-  <div class="dialog-actions"><span data-batch-count aria-live="polite"></span><button type="button" class="button secondary" data-close>취소</button><button type="submit" class="button primary">${icon('print')} 인쇄 미리보기</button></div>
- </form>`:`<p>${exercise?'선택할 회차가 없습니다.':'입력된 평가 결과가 없습니다.'}</p><div class="dialog-actions"><button type="button" class="button secondary" data-close>닫기</button></div>`}`);
+ const currentVisit=patient.visits.find(visit=>visit.id===visitId);
+ const changeScope=!exercise&&currentVisit&&groups.some(({visit})=>visit.id!==visitId);
+ const choices=new Map();
+ const comparison=exercise?'':`<div class="batch-print-comparison"><div><strong>초기·종료 평가 비교</strong><p>두 회차의 측정 결과를 나란히 확인합니다.</p></div><button type="button" class="button secondary" data-open-comparison>비교 결과 확인 / 인쇄</button></div>`;
+ modal(`<h2>${captions[kind]}</h2><p>${e(patient.identity.name)}${currentVisit?' · '+e(visitLabel(currentVisit)):''}</p>${comparison}
+  <form id="batch-print-form">
+   ${changeScope?`<fieldset class="batch-print-scope"><legend>인쇄할 회차 범위</legend>
+    <label><input type="radio" name="scope" value="current" checked> 현재 회차</label>
+    <label><input type="radio" name="scope" value="all"> 전체 회차</label>
+   </fieldset>`:''}
+   <div class="batch-print-picker"><label class="batch-print-option"><input type="checkbox" data-batch-all><strong>전체 선택</strong></label>
+   <div class="batch-print-options"></div></div>
+   <div class="dialog-actions"><span data-batch-count aria-live="polite"></span><button type="button" class="button secondary" data-close>닫기</button><button type="submit" class="button primary">${icon('print')} 인쇄 미리보기</button></div>
+  </form>`);
  const form=document.querySelector('#batch-print-form');
- if(!form)return;
- const records=[...form.querySelectorAll('[name=record]')];
+ const comparisonButton=document.querySelector('[data-open-comparison]');
+ if(comparisonButton)comparisonButton.onclick=()=>{if(active())openComparison();};
  const all=form.querySelector('[data-batch-all]');
+ const records=()=>[...form.querySelectorAll('[name=record]')];
+ const input=(item,label,checked)=>`<label class="batch-print-option"><input type="checkbox" name="record" value="${e(item.id)}" ${checked?'checked':''}><span>${label}</span></label>`;
  const updateCount=()=>{
-  const count=records.filter(input=>input.checked).length;
-  all.checked=count===records.length;
-  all.indeterminate=count>0&&count<records.length;
+  const visible=records();
+  const count=visible.filter(item=>item.checked).length;
+  all.checked=count>0&&count===visible.length;
+  all.indeterminate=count>0&&count<visible.length;
+  all.closest('label').hidden=!visible.length;
   form.querySelector('[data-batch-count]').textContent=count+'개 선택';
   form.querySelector('[type=submit]').disabled=count===0;
  };
+ const showOptions=()=>{
+  const currentOnly=changeScope&&form.elements.scope.value==='current';
+  const available=currentOnly?groups.filter(({visit})=>visit.id===visitId):groups;
+  const markup=available.map(({visit,items})=>{
+   if(exercise){
+    const label=visit.chart?chartReviewLabel(chartReviewStatus(patient,visit,chartFor(visit))):'운동기록지 미작성';
+    return input(items[0],`<strong>${e(visitLabel(visit))}</strong><small>${e(label)}</small>`,visit.id===visitId);
+   }
+   return `<fieldset><legend>${e(visitLabel(visit))}</legend>${items.map(item=>input(item,e(item.label),choices.get(item.id)??true)).join('')}</fieldset>`;
+  }).join('');
+  form.querySelector('.batch-print-options').innerHTML=markup||`<p>${exercise?'선택할 회차가 없습니다.':'선택한 범위에 입력된 평가 결과가 없습니다.'}</p>`;
+  updateCount();
+ };
  form.onchange=event=>{
-  if(event.target===all)records.forEach(input=>input.checked=all.checked);
+  if(event.target.name==='scope'){showOptions();return;}
+  if(event.target===all)records().forEach(item=>item.checked=all.checked);
+  records().forEach(item=>choices.set(item.value,item.checked));
   updateCount();
  };
  form.onsubmit=event=>{
   event.preventDefault();
-  const ids=records.filter(input=>input.checked).map(input=>input.value);
+  const ids=records().filter(item=>item.checked).map(item=>item.value);
   if(ids.length&&active())openPreview(ids);
  };
- updateCount();
+ showOptions();
 }
 
 export function renderBatchPrint({root,patient,batch,modal}){
  const patientHash='#/patients/'+patient.id;
  const returnHash=typeof batch.returnHash==='string'&&
   (batch.returnHash===patientHash||batch.returnHash.startsWith(patientHash+'/'))?batch.returnHash:patientHash;
+ if(batch.kind==='assessment'&&batch.mode==='comparison'){
+  renderAssessmentComparison({root,patient,returnHash,selection:batch.comparison,onSelection:comparison=>{
+   history.replaceState({...history.state,ptcareBatch:{...batch,comparison}},'');
+  }});
+  return;
+ }
  const selected=new Set(batch.ids);
- const sheets=choicesFor(patient,batch.kind,batch.visitId).flatMap(({visit,items})=>items.flatMap(item=>{
+ const sheets=choicesFor(patient,batch.kind).flatMap(({visit,items})=>items.flatMap(item=>{
   if(!selected.has(item.id))return [];
   if(batch.kind==='exercise')return [{markup:chartPrintSheet(patient,visit,'print-service')}];
   const form=formFor(visit,item.key);

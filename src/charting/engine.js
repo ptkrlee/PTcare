@@ -109,6 +109,9 @@ export function chartReviewStatus(patient,visit,chart){
  if(chart.draftSource!==source)return 'stale';
  return chart.reviewed?.source===source&&chart.reviewed.text===chart.draft?'reviewed':'draft';
 }
+export function chartReviewLabel(state){
+ return state==='reviewed'?'치료사 검토 완료':state==='stale'?'치료사 재검토 필요':'치료사 검토 미완료';
+}
 export function chartIssues(chart){
  const issues=[];
  if(chart.serviceRecord?.status==='미실시'&&chart.performed.some(row=>row.status==='done'))issues.push('서비스 미실시 상태와 실제 실시 운동이 함께 기록되어 있습니다. 상태를 확인해 주세요.');

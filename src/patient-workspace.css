@@ -19,3 +19,72 @@
 .missing-link{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:8px 4px;border:0;border-bottom:1px solid #dccba9;background:transparent;color:#17324d;font:inherit;text-align:left;cursor:pointer}.missing-link .icon{flex:none;width:17px;height:17px}.missing-link:hover{background:#f6e4b5}.unresolved-highlight{background:#fff0c9!important;outline:3px solid #b17c25!important;outline-offset:4px;border-color:#a56c13!important;box-shadow:0 0 0 8px #f7d18d66!important;scroll-margin-top:110px}.unresolved-highlight legend,.unresolved-highlight>label{color:#70400b!important;font-weight:800}.closure-missing:has(.missing-link){list-style:none;padding:8px 12px}
 .missing-navigation{position:fixed;right:20px;bottom:22px;z-index:25;width:min(360px,calc(100vw - 32px));padding:10px 12px;border:2px solid #b17c25;border-radius:12px;background:#fff5d9;color:#17324d;box-shadow:0 4px 18px #17324d26;font-size:13px}.missing-navigation>span{display:block;font-weight:750;line-height:1.5}.missing-navigation>div{display:flex;gap:8px;margin-top:8px}.missing-navigation button{min-height:44px;padding:6px 12px;border:1px solid #9caebc;border-radius:8px;background:#fff;color:#17324d;font-weight:700;cursor:pointer}@media(max-width:700px){.missing-navigation{right:16px;bottom:100px}}
 .seconds-input-range{display:block;margin-top:5px;font-size:11px;line-height:1.5;color:#486276}
+
+.patient-print-actions {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:10px 16px;
+ padding:12px 14px;
+ margin:0 0 18px;
+ border:1px solid #a8c4b9;
+ border-radius:10px;
+ background:#e9f3ef;
+ color:#17324d;
+}
+.patient-print-actions h2 {display:flex;align-items:center;gap:8px;margin:0;font-size:.94rem}
+.patient-print-actions h2 .icon {width:18px;height:18px;flex:none}
+.patient-print-buttons {display:flex;gap:8px;flex-wrap:wrap}
+.patient-print-buttons .button {min-height:40px}
+.assessment-workspace-tools {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:stretch;
+ gap:8px 12px;
+ margin-bottom:18px;
+}
+.assessment-workspace-tools > label {
+ display:flex;
+ flex:1 0 170px;
+ flex-direction:column;
+ justify-content:center;
+ gap:4px;
+ padding:8px 12px;
+ border:1px solid #b2c2d2;
+ border-radius:10px;
+ background:#eaf0f6;
+ color:#17324d;
+ font-size:.85rem;
+ font-weight:700;
+}
+.assessment-workspace-tools select {width:100%;min-width:0;border:1px solid #9aaec0;border-radius:6px;background:#fff;padding:6px;color:#17324d}
+.assessment-workspace-tools .patient-print-actions {flex:3 1 auto;margin:0}
+@media(max-width:520px) {
+ .patient-print-buttons {width:100%}
+ .patient-print-buttons .button {flex:1 1 150px}
+ .assessment-workspace-tools .patient-print-actions {flex-basis:100%}
+}
+@media print {
+ .patient-print-actions,.assessment-workspace-tools {display:none!important}
+}
+
+.evaluation-card-actions {display:flex;flex-wrap:wrap}
+.evaluation-card-actions > * {flex:1 1 auto;min-height:40px}
+.evaluation-card-actions .delete-assessment {border-bottom-left-radius:0}
+.evaluation-result-link {
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:5px;
+ padding:8px;
+ color:#17324d;
+ background:#edf4f9;
+ border:1px solid #acbfcf;
+ border-radius:0 0 0 10px;
+ font-size:.78rem;
+ font-weight:700;
+ text-decoration:none;
+}
+.evaluation-result-link:hover,.evaluation-result-link:focus-visible {background:#dbe9f2}
+.evaluation-result-link .icon {width:16px;height:16px}

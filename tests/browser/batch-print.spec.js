@@ -36,7 +36,7 @@ test('selects exercise visits and prints only the chosen service records in one 
   }
  });
  await page.evaluate(hash=>location.hash=hash,`/patients/${doc.id}/visits/${doc.visits[2].id}/charting`);
- await page.getByRole('button',{name:'회차 일괄 인쇄',exact:true}).click();
+ await page.getByRole('button',{name:'운동기록지 회차 일괄 인쇄',exact:true}).click();
  const picker=page.locator('#app-dialog');
  await expect(picker.getByRole('checkbox',{name:/3회차/})).toBeChecked();
  await picker.getByRole('checkbox',{name:/1회차/}).check();
@@ -97,4 +97,154 @@ test('prints all or checked recorded assessments in the visit with photos and dr
  await page.getByRole('button',{name:'평가 결과 일괄 인쇄',exact:true}).click();
  await expect(picker.getByRole('checkbox')).toHaveCount(5);
  await expect(picker.getByRole('checkbox',{name:'방문운동 서비스 만족도'})).toBeChecked();
+});
+
+test('compares measured evaluations across visits and prints a concise A4 summary',async({page,context},testInfo)=>{
+ const doc=await setup(page,context,p=>{
+  const [initial,middle,final]=p.visits;
+  const fields=values=>({...newForm(),fields:values});
+  const answered=(id,score)=>({...newForm(),answers:{[id]:score}});
+  initial.forms={
+   basic:fields({'basic-falls':'2회 이상','basic-pain-rest':0,'basic-pain-activity':7}),
+   rom:fields({'rom-shoulder-flex-right':'Limited','rom-shoulder-flex-right-degrees':90,'rom-shoulder-flex-right-method':'능동 (AROM)'}),
+   mmt:fields({'mmt-knee-ext-right':'3 (F)'}),
+   tone:fields({'tone-elbow-flex-left':'1+'}),
+   fac:answered('fac-category',2),
+   bbs:answered('bbs-0',0),
+   mbi:{...answered('mbi-8',5),mobility:'wheelchair'},
+   sgds:answered('sgds-0',1),
+   sppb:answered('sppb-balance',1),
+   tug:fields({'tug-original':16,'tug-aid':'지팡이'}),
+   'one-leg':fields({'ols-open-right':4,'ols-open-left-criterion':'passed'}),
+   sts:fields({'sts-count':7}),
+   circumference:fields({'body-calf-right':29}),
+   sarcopenia:fields({'asm-index':5.2}),
+   'moca-k':answered('moca-k-trail',1),
+   'moca-k2':answered('moca-k2-trail',0),
+   'spinal-asymmetry':fields({'sca-cca-1':8,'sca-cca-1-direction':'왼쪽','sca-ndi-1':'2점 · 보통이다'}),
+  };
+  middle.forms.grip=fields({'grip-right-1':14});
+  final.forms={
+   basic:fields({'basic-falls':'없음','basic-pain-rest':0,'basic-pain-activity':3}),
+   rom:fields({'rom-shoulder-flex-right':'Full'}),
+   fac:answered('fac-category',4),
+   satisfaction:answered('satisfaction-0',5),
+  };
+ });
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(hash=>location.hash=hash,`/patients/${doc.id}/visits/${doc.visits[2].id}/assessments/fac`);
+ await page.getByRole('button',{name:'평가 결과 일괄 인쇄',exact:true}).click();
+ const picker=page.locator('#app-dialog');
+ await picker.getByRole('checkbox',{name:'전체 선택'}).uncheck();
+ await picker.getByRole('button',{name:'비교 결과 확인 / 인쇄'}).click();
+
+ const result=page.locator('[data-comparison-results]');
+ const table=result.getByRole('table');
+ const initial=page.getByRole('combobox',{name:'초기평가 회차'});
+ const final=page.getByRole('combobox',{name:'종료평가 회차'});
+ await expect(initial).toHaveValue(doc.visits[0].id);
+ await expect(final).toHaveValue(doc.visits[2].id);
+ await expect(table.locator('.comparison-group-start')).toHaveCount(19);
+ await expect(table.getByRole('row',{name:/기초평가/})).toContainText('안정 NRS 0/10');
+ await expect(table.getByRole('row',{name:/기초평가/}).getByRole('cell').first()).toContainText('동작 NRS 7/10');
+ await expect(table.getByRole('row',{name:/기초평가/}).getByRole('cell').last()).toContainText('동작 NRS 3/10');
+ await expect(table.getByRole('row',{name:/관절가동범위/})).toContainText('Limited 90°');
+ await expect(table.getByRole('row',{name:/맨손근력검사/})).toContainText('3 (F)');
+ await expect(table.getByRole('row',{name:/균형 · 낙상 위험/})).toContainText('0/56점 · 부분 점수');
+ await expect(table.getByRole('row',{name:/일상생활 수행 능력/})).toContainText('5/90점 · 의자차 대체');
+ await expect(table.getByRole('row',{name:/한발 서기/})).toContainText('30초 이상');
+ await expect(table.getByRole('row',{name:/척추비대칭평가/})).toContainText('NDI 부분 점수 2점');
+ await expect(table.getByRole('row',{name:/악력/})).toContainText('중간 기록 · 2회차');
+ await expect(table.getByRole('row',{name:/서비스 만족도/}).getByRole('cell').first()).toHaveText('—');
+
+ await final.selectOption(doc.visits[1].id);
+ await expect(table.getByRole('columnheader',{name:/종료평가.*2회차/})).toBeVisible();
+ await expect(table.getByRole('row',{name:/악력/}).getByRole('cell').last()).toContainText('14 kg');
+ await expect(table.getByRole('row',{name:/서비스 만족도/})).toHaveCount(0);
+ await page.reload();
+ await expect(final).toHaveValue(doc.visits[1].id);
+ await final.selectOption(doc.visits[2].id);
+ await page.getByRole('textbox',{name:'통증·관절 기능 변화'}).fill('오른쪽 어깨 움직임이 편해짐');
+ await page.getByRole('combobox',{name:'통증·관절 달성 여부'}).selectOption('부분');
+ const {text}=await printPdf(page,testInfo,1,'assessment-comparison.pdf');
+ for(const value of ['초기·종료 평가 비교 결과','7/10','3/10','중간 기록','목표 달성 및 기능 변화','오른쪽 어깨 움직임이 편해짐','부분']){
+  expect(text).toContain(value);
+ }
+ await page.getByRole('link',{name:'돌아가기'}).click();
+ await expect(page.getByRole('heading',{name:'기능적 보행 분류',exact:true})).toBeVisible();
+});
+
+test('shows a single measured visit without duplicating it as a final result',async({page,context})=>{
+ const doc=await setup(page,context,p=>{
+  p.visits[0].forms.tug={...newForm(),fields:{'tug-distance':3,'tug-aid':'지팡이'}};
+  p.visits[1].forms['one-leg']={...newForm(),fields:{'ols-open-right':0}};
+ });
+ await page.evaluate(hash=>location.hash=hash,`/patients/${doc.id}`);
+ await page.getByRole('button',{name:'평가 결과 일괄 인쇄',exact:true}).click();
+ await page.getByRole('button',{name:'비교 결과 확인 / 인쇄'}).click();
+ await expect(page.getByRole('combobox',{name:'초기평가 회차'})).toHaveValue(doc.visits[1].id);
+ await expect(page.getByRole('combobox',{name:'종료평가 회차'})).toBeDisabled();
+ const table=page.locator('[data-comparison-results] table');
+ await expect(table.getByRole('row',{name:/한발 서기/})).toContainText('0 초');
+ await expect(table.getByRole('row',{name:/한발 서기/}).getByRole('cell').last()).toHaveText('—');
+ await expect(table.getByRole('row',{name:/TUG/})).toHaveCount(0);
+});
+
+test('keeps print actions discoverable and the chosen visit across therapist screens',async({page,context})=>{
+ const doc=await setup(page,context,p=>{
+  p.visits[0].forms.bbs={...newForm(),answers:{'bbs-0':0}};
+  p.visits[0].chart={serviceDate:p.visits[0].date,subjective:'첫 방문 운동기록'};
+  p.visits[2].forms.fac={...newForm(),answers:{'fac-category':3}};
+ });
+ await page.setViewportSize({width:390,height:844});
+ const base=`/patients/${doc.id}`;
+ await page.evaluate(hash=>location.hash=hash,base);
+ const actions=page.getByRole('region',{name:'결과 인쇄 · PDF'});
+ const assessmentPrint=actions.getByRole('button',{name:'평가 결과 일괄 인쇄'});
+ const exercisePrint=actions.getByRole('button',{name:'운동기록지 회차 일괄 인쇄'});
+ await expect(assessmentPrint).toBeVisible();
+ await expect(exercisePrint).toBeVisible();
+ await page.getByRole('link',{name:'1회차 BBS 결과지 보기'}).click();
+ await expect(page.locator('.result-title h1')).toHaveText('균형 및 낙상 위험 검사');
+ await page.goto('/#'+base);
+
+ await page.locator('[data-patient-area=assessments]').click();
+ const visitSelect=page.getByRole('combobox',{name:'회차 선택',exact:true});
+ await expect(visitSelect).toHaveValue(doc.visits[2].id);
+ await page.locator('[data-tab=bbs]').click();
+ await visitSelect.selectOption(doc.visits[0].id);
+ await expect(page.locator('#assessment-title')).toContainText('BBS');
+ await assessmentPrint.click();
+ const picker=page.locator('#app-dialog');
+ const bbs=picker.getByRole('checkbox',{name:'균형 및 낙상 위험 검사'});
+ const fac=picker.getByRole('checkbox',{name:'기능적 보행 분류'});
+ await expect(picker.getByRole('radio',{name:'현재 회차'})).toBeChecked();
+ await expect(bbs).toBeChecked();
+ await expect(fac).toHaveCount(0);
+ await bbs.uncheck();
+ await picker.getByRole('radio',{name:'전체 회차'}).check();
+ await expect(bbs).not.toBeChecked();
+ await expect(fac).toBeChecked();
+ await picker.getByRole('button',{name:'인쇄 미리보기'}).click();
+ await expect(page.locator('.batch-print-item')).toHaveCount(1);
+ await expect(page.locator('.batch-print-item')).toContainText('기능적 보행 분류');
+ await page.getByRole('link',{name:'돌아가기'}).click();
+ await expect(visitSelect).toHaveValue(doc.visits[0].id);
+
+ await page.locator('[data-patient-area=plan]').click();
+ await expect(assessmentPrint).toBeVisible();
+ await page.getByRole('link',{name:'A4 계획서 인쇄'}).click();
+ await expect(page.getByRole('button',{name:'인쇄 / PDF 저장'})).toBeVisible();
+ await page.getByRole('link',{name:'계획서로 돌아가기'}).click();
+ await page.locator('[data-patient-area=charting]').click();
+ await expect(visitSelect).toHaveValue(doc.visits[0].id);
+ await expect(page.locator('[data-chart-field=subjective]')).toHaveValue('첫 방문 운동기록');
+ await exercisePrint.click();
+ await expect(picker.getByRole('checkbox',{name:/1회차.*치료사 검토 미완료/})).toBeChecked();
+ await expect(picker.getByRole('checkbox',{name:/3회차.*운동기록지 미작성/})).not.toBeChecked();
+ await picker.getByRole('button',{name:'닫기'}).click();
+ for(const width of [320,390,1100]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
 });
