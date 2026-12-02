@@ -62,11 +62,39 @@
 .comparison-table tbody th {background:#edf3f6}
 .comparison-table tbody th small {display:block;font-weight:500}
 .comparison-table .comparison-group-start > * {border-top-width:2px}
-.comparison-table td span + span::before {content:" · ";color:#526174}
 .comparison-empty {color:#54677c}
 .comparison-interim {background:#f6f2e8}
 .comparison-interim strong {display:block;font-size:.9em}
 .comparison-sheet .comparison-legend {margin:7px 0 0;font-size:.78rem;color:#435d70}
+.comparison-summary,.comparison-detail {margin-top:18px}
+.comparison-summary h2,.comparison-detail h2 {margin:0 0 8px;font-size:1.08rem}
+.comparison-score-name {width:24%}
+.comparison-score-change {width:17%}
+.comparison-score-table td {font-variant-numeric:tabular-nums}
+.comparison-score-table td small {display:block;font-size:.75em;color:#435d70}
+.comparison-score-table .comparison-score {font-size:1.19em;line-height:1.15;color:#17324d;display:inline}
+.comparison-change {
+ display:inline-block;
+ padding:1px 5px;
+ border:1px solid #9ab7c8;
+ border-radius:4px;
+ background:#e3eef6;
+ color:#113c62;
+ white-space:nowrap;
+}
+.comparison-unchanged {color:#435d70}
+.comparison-readings {list-style:none;margin:0;padding:0}
+.comparison-readings li + li {margin-top:2px;border-top:1px dotted #ccd8e1;padding-top:2px}
+.comparison-readings b {font-weight:650;color:#253f53}
+.comparison-side {display:inline-block}
+.comparison-side small {font-size:.78em;color:#435d70}
+.comparison-changed-value {
+ font-weight:750;
+ text-decoration:underline;
+ text-underline-offset:.18em;
+ background:#e3eef6;
+ color:#113c62;
+}
 .comparison-goals {margin-top:20px}
 .comparison-goals h2 {margin:0 0 8px;font-size:1.05rem}
 .comparison-goals p {margin:0 0 8px;font-size:.85rem}
@@ -76,6 +104,8 @@
  .comparison-table {font-size:.76rem}
  .comparison-table th,.comparison-table td {padding:5px}
  .comparison-sheet select,.comparison-sheet textarea {padding:5px}
+ .comparison-score-table .comparison-score {font-size:1.04em}
+ .comparison-change {padding:1px 2px}
 }
 
 @media print {
@@ -92,6 +122,12 @@
   color:#000;
  }
  .comparison-table tr {break-inside:avoid}
+ .comparison-summary,.comparison-detail {margin-top:10px}
+ .comparison-summary h2,.comparison-detail h2 {font-size:11pt;break-after:avoid}
+ .comparison-score-table th,.comparison-score-table td {padding:3px 5px}
+ .comparison-score-table .comparison-score {color:#000}
+ .comparison-changed-value,.comparison-change {color:#000}
+ .comparison-readings li + li {margin-top:1px;padding-top:1px}
  .comparison-goals {margin-top:11px}
  .comparison-goals h2 {font-size:11pt;break-after:avoid}
  .comparison-sheet .comparison-legend {font-size:8pt}

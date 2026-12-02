@@ -1,6 +1,7 @@
 import {execFileSync} from 'node:child_process';
 import {expect,test} from '@playwright/test';
 import {newForm,newPatient,newVisit} from '../../src/records.js';
+import {getAssessment} from '../../src/data.js';
 import {login,mockCloud} from './mock-cloud.js';
 
 async function setup(page,context,prepare){
@@ -23,7 +24,7 @@ async function printPdf(page,testInfo,count,fileName){
  const path=testInfo.outputPath(fileName);
  await page.pdf({path,format:'A4',preferCSSPageSize:true});
  const info=execFileSync('pdfinfo',[path],{encoding:'utf8'});
- expect(info).toMatch(new RegExp('Pages:\\s+'+count+'\\b'));
+ if(count!==null)expect(info).toMatch(new RegExp('Pages:\\s+'+count+'\\b'));
  expect(info).toMatch(/Page size:.*A4/);
  await page.emulateMedia({media:'screen'});
  return {path,text:execFileSync('pdftotext',[path,'-'],{encoding:'utf8'})};
@@ -104,14 +105,15 @@ test('compares measured evaluations across visits and prints a concise A4 summar
   const [initial,middle,final]=p.visits;
   const fields=values=>({...newForm(),fields:values});
   const answered=(id,score)=>({...newForm(),answers:{[id]:score}});
+  const fullScore=(key,score,mobility)=>({...newForm(),mobility,answers:Object.fromEntries(getAssessment(key,mobility).items.map(entry=>[entry.id,score(entry)]))});
   initial.forms={
-   basic:fields({'basic-falls':'2회 이상','basic-pain-rest':0,'basic-pain-activity':7}),
+   basic:fields({'basic-falls':'2회 이상','basic-pain-rest':0,'basic-pain-activity':7,'basic-fall-context':'실내','basic-pain-sites':['발목']}),
    rom:fields({'rom-shoulder-flex-right':'Limited','rom-shoulder-flex-right-degrees':90,'rom-shoulder-flex-right-method':'능동 (AROM)'}),
    mmt:fields({'mmt-knee-ext-right':'3 (F)'}),
    tone:fields({'tone-elbow-flex-left':'1+'}),
    fac:answered('fac-category',2),
-   bbs:answered('bbs-0',0),
-   mbi:{...answered('mbi-8',5),mobility:'wheelchair'},
+   bbs:fullScore('bbs',()=>0),
+   mbi:fullScore('mbi',item=>item.id==='mbi-8'?5:0,'wheelchair'),
    sgds:answered('sgds-0',1),
    sppb:answered('sppb-balance',1),
    tug:fields({'tug-original':16,'tug-aid':'지팡이'}),
@@ -128,6 +130,9 @@ test('compares measured evaluations across visits and prints a concise A4 summar
    basic:fields({'basic-falls':'없음','basic-pain-rest':0,'basic-pain-activity':3}),
    rom:fields({'rom-shoulder-flex-right':'Full'}),
    fac:answered('fac-category',4),
+   bbs:fullScore('bbs',()=>2),
+   mbi:fullScore('mbi',item=>item.options[0].score,'walking'),
+   sgds:answered('sgds-0',0),
    satisfaction:answered('satisfaction-0',5),
   };
  });
@@ -139,35 +144,50 @@ test('compares measured evaluations across visits and prints a concise A4 summar
  await picker.getByRole('button',{name:'비교 결과 확인 / 인쇄'}).click();
 
  const result=page.locator('[data-comparison-results]');
- const table=result.getByRole('table');
+ const scores=result.getByRole('region',{name:'총점 및 주요 측정값'});
+ const details=result.getByRole('region',{name:'항목별 측정 기록'});
  const initial=page.getByRole('combobox',{name:'초기평가 회차'});
  const final=page.getByRole('combobox',{name:'종료평가 회차'});
  await expect(initial).toHaveValue(doc.visits[0].id);
  await expect(final).toHaveValue(doc.visits[2].id);
- await expect(table.locator('.comparison-group-start')).toHaveCount(19);
- await expect(table.getByRole('row',{name:/기초평가/})).toContainText('안정 NRS 0/10');
- await expect(table.getByRole('row',{name:/기초평가/}).getByRole('cell').first()).toContainText('동작 NRS 7/10');
- await expect(table.getByRole('row',{name:/기초평가/}).getByRole('cell').last()).toContainText('동작 NRS 3/10');
- await expect(table.getByRole('row',{name:/관절가동범위/})).toContainText('Limited 90°');
- await expect(table.getByRole('row',{name:/맨손근력검사/})).toContainText('3 (F)');
- await expect(table.getByRole('row',{name:/균형 · 낙상 위험/})).toContainText('0/56점 · 부분 점수');
- await expect(table.getByRole('row',{name:/일상생활 수행 능력/})).toContainText('5/90점 · 의자차 대체');
- await expect(table.getByRole('row',{name:/한발 서기/})).toContainText('30초 이상');
- await expect(table.getByRole('row',{name:/척추비대칭평가/})).toContainText('NDI 부분 점수 2점');
- await expect(table.getByRole('row',{name:/악력/})).toContainText('중간 기록 · 2회차');
- await expect(table.getByRole('row',{name:/서비스 만족도/}).getByRole('cell').first()).toHaveText('—');
+ const row=name=>scores.getByRole('row',{name});
+ const cells=name=>row(name).getByRole('cell');
+ await expect(row(/NRS 안정/)).toContainText('0/10점');
+ await expect(cells(/NRS 동작/).first()).toHaveText('7/10점');
+ await expect(cells(/NRS 동작/).nth(1)).toHaveText('3/10점');
+ await expect(cells(/NRS 동작/).last()).toHaveText('↓ −4점');
+ await expect(cells(/NRS 안정/).last()).toHaveText('0점');
+ await expect(cells(/^BBS /).first()).toHaveText('0/56점');
+ await expect(cells(/^BBS /).nth(1)).toHaveText('28/56점');
+ await expect(cells(/^BBS /).last()).toHaveText('↑ +28점');
+ await expect(cells(/^SPPB /).first()).toContainText('이전 수기 1/3문항');
+ await expect(cells(/^K-MBI /).first()).toContainText('5/90점');
+ await expect(cells(/^K-MBI /).last()).toHaveText('조건 다름');
+ await expect(cells(/^SGDS-K /).first()).toContainText('부분 1/15문항');
+ await expect(cells(/^SGDS-K /).last()).toHaveText('차이 산출 보류');
+ await expect(row(/OLS 눈 뜸 · 좌/)).toContainText('30초 이상');
+ await expect(row(/^NDI /)).toContainText('2/50점');
+ await expect(cells(/만족도/).first()).toHaveText('—');
+ await expect(details.getByRole('row',{name:/관절가동범위/})).toContainText('90°');
+ await expect(details.getByRole('row',{name:/관절가동범위/}).locator('.comparison-changed-value')).toContainText('Full');
+ await expect(details.getByRole('row',{name:/맨손근력검사/})).toContainText('3 (F)');
+ await expect(details.getByRole('row',{name:/기초평가/}).getByRole('cell').first().locator('li')).toHaveCount(2);
+ await expect(details.getByRole('row',{name:/악력/})).toContainText('중간 기록 · 2회차');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 
  await final.selectOption(doc.visits[1].id);
- await expect(table.getByRole('columnheader',{name:/종료평가.*2회차/})).toBeVisible();
- await expect(table.getByRole('row',{name:/악력/}).getByRole('cell').last()).toContainText('14 kg');
- await expect(table.getByRole('row',{name:/서비스 만족도/})).toHaveCount(0);
+ await expect(scores.getByRole('columnheader',{name:/종료평가.*2회차/})).toBeVisible();
+ await expect(details.getByRole('row',{name:/악력/}).getByRole('cell').last()).toContainText('14 kg');
+ await expect(row(/만족도/)).toHaveCount(0);
  await page.reload();
  await expect(final).toHaveValue(doc.visits[1].id);
  await final.selectOption(doc.visits[2].id);
  await page.getByRole('textbox',{name:'통증·관절 기능 변화'}).fill('오른쪽 어깨 움직임이 편해짐');
  await page.getByRole('combobox',{name:'통증·관절 달성 여부'}).selectOption('부분');
- const {text}=await printPdf(page,testInfo,1,'assessment-comparison.pdf');
- for(const value of ['초기·종료 평가 비교 결과','7/10','3/10','중간 기록','목표 달성 및 기능 변화','오른쪽 어깨 움직임이 편해짐','부분']){
+ const {text}=await printPdf(page,testInfo,null,'assessment-comparison.pdf');
+ const firstPage=text.split('\f')[0];
+ for(const value of ['총점 및 주요 측정값','28/56점','+28점','−4점','목표 달성 및 기능 변화'])expect(firstPage).toContain(value);
+ for(const value of ['초기·종료 평가 비교 결과','7/10','3/10','중간 기록','항목별 측정 기록','목표 달성 및 기능 변화','오른쪽 어깨 움직임이 편해짐','부분']){
   expect(text).toContain(value);
  }
  await page.getByRole('link',{name:'돌아가기'}).click();
@@ -185,8 +205,8 @@ test('shows a single measured visit without duplicating it as a final result',as
  await expect(page.getByRole('combobox',{name:'초기평가 회차'})).toHaveValue(doc.visits[1].id);
  await expect(page.getByRole('combobox',{name:'종료평가 회차'})).toBeDisabled();
  const table=page.locator('[data-comparison-results] table');
- await expect(table.getByRole('row',{name:/한발 서기/})).toContainText('0 초');
- await expect(table.getByRole('row',{name:/한발 서기/}).getByRole('cell').last()).toHaveText('—');
+ await expect(table.getByRole('row',{name:/OLS 눈 뜸 · 우/})).toContainText('0초');
+ await expect(table.getByRole('row',{name:/OLS 눈 뜸 · 우/}).getByRole('cell').nth(1)).toHaveText('—');
  await expect(table.getByRole('row',{name:/TUG/})).toHaveCount(0);
 });
 

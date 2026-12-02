@@ -23,24 +23,27 @@ function reading(field,fields){
  return Array.isArray(raw)?raw.join(', '):String(raw)+(field.unit?' '+field.unit:'');
 }
 
+const item=(id,label,value)=>({id,label,value});
+
 function clinicalResults(assessment,fields){
  const groups=new Map();
  const key=assessment.clinicalKey;
  for(const {group,move,id,sides} of clinicalRows(key)){
-  const values=sides.flatMap(side=>{
+  const entries=sides.flatMap(side=>{
    const sideId=id+'-'+side,raw=fields[sideId];
    if(!hasReading(raw))return [];
-   const angle=raw==='Limited'&&hasReading(fields[sideId+'-degrees'])?' '+fields[sideId+'-degrees']+'°':'';
-   const method=key==='rom'&&fields[sideId+'-method'];
-   const label={left:'좌 ',right:'우 ',center:''}[side];
-   return [label+raw+angle+(method?' · '+method:'')];
+   const degrees=fields[sideId+'-degrees'];
+   const value=raw==='Limited'?(hasReading(degrees)?degrees+'°':'제한'):raw;
+   const rawMethod=key==='rom'?String(fields[sideId+'-method']||''):'';
+   const method=rawMethod.match(/\b[AP]ROM\b/)?.[0]||rawMethod;
+   return [{id:sideId,label:{left:'좌',right:'우',center:''}[side],value,method}];
   });
-  if(!values.length)continue;
+  if(!entries.length)continue;
   if(!groups.has(group.id))groups.set(group.id,{id:group.id,label:group.label.split(' (')[0],values:[]});
-  groups.get(group.id).values.push(move.label.split(' (')[0]+' '+values.join(' / '));
+  groups.get(group.id).values.push({id,label:move.label.split(' (')[0],entries});
  }
  const observation=fields['tone-rest'];
- if(key==='tone'&&hasReading(observation))groups.set('observation',{id:'observation',values:[observation]});
+ if(key==='tone'&&hasReading(observation))groups.set('observation',{id:'observation',values:[item('tone-rest','안정 시',observation)]});
  return [...groups.values()];
 }
 
@@ -50,6 +53,7 @@ const compactFields={
 };
 const setupFields=new Set(['tug-distance','tug-pace','tug-assistance','tug-aid','sppb-distance','sts-arms','sts-five-endpoint','asm-method']);
 const compactLabels={
+ 'basic-surgery':'입원·수술 경험','basic-surgery-details':'입원·수술 상세','basic-surgery-period':'수술 시기',
  'basic-falls':'낙상 (최근 3개월)','basic-before-pain':'운동 전 NRS','basic-pain-current':'현재 NRS',
  'basic-pain-activity':'동작 NRS','basic-pain-rest':'안정 NRS','basic-pain-night':'야간 NRS',
  'tug-original':'일반 과제','sppb-distance':'보행 거리','sts-five-time':'5회 일어서기','sts-count':'30초 일어서기',
@@ -71,83 +75,129 @@ function fieldResults(assessment,fields,key){
  });
 }
 
+function metric(id,label,number,{max,unit='점',note='',eligible=true,basis=''}={}){
+ return {id,label,number,max,unit,note,eligible,basis,value:number+(max===undefined?'':'/'+max)+unit};
+}
+
 function spinalResults(fields,readings,form){
- const values=[];
+ const values=[],highlights=[];
  const computed=computedMeasurements('spinal-asymmetry',fields);
  const [,ndi,rmdq]=spinalSurveySections;
- const neck=ndi.fields.map(field=>({label:field.label.replace(/^NDI · /,''),score:field.options.indexOf(fields[field.id])}))
+ const neck=ndi.fields.map(field=>({id:field.id,label:field.label.replace(/^NDI · /,''),score:field.options.indexOf(fields[field.id])}))
   .filter(({score})=>score>=0);
  if(neck.length){
-  const total=computed.find(row=>row.key==='ndi')?.value||'부분 점수 '+neck.reduce((sum,x)=>sum+x.score,0)+'점 ('+neck.length+'/10 응답)';
-  values.push('NDI '+total);
-  values.push(...neck.filter(x=>x.score>0).map(x=>x.label+' '+x.score+'점'));
+  const total=neck.reduce((sum,{score})=>sum+score,0),complete=neck.length===ndi.fields.length;
+  highlights.push(metric('ndi','NDI',total,{max:50,eligible:complete,note:complete?'':'부분 '+neck.length+'/10문항'}));
+  values.push(...neck.filter(x=>x.score>0).map(x=>item(x.id,'NDI · '+x.label,x.score+'점')));
  }
  const back=computed.find(row=>row.key==='rmdq');
  const checked=fields[rmdq.fields[0].id];
- if(back)values.push('RMDQ '+back.value);
- else if(Array.isArray(checked)&&checked.length)values.push('RMDQ '+checked.length+'문항 선택 (확인 전)');
+ if(back)highlights.push(metric('rmdq','RMDQ',back.numeric,{max:24}));
+ else if(Array.isArray(checked)&&checked.length)values.push(item('rmdq','RMDQ',checked.length+'문항 선택 (확인 전)'));
 
- const results=new Map(readings.map(({id,label,value})=>[id,{label,value}]));
+ const results=new Map(readings.map(reading=>[reading.id,reading]));
  for(const [id,{label,value}] of results){
   if(id.endsWith('-direction')&&results.has(id.slice(0,-10)))continue;
   const direction=results.get(id+'-direction')?.value;
-  values.push(label+' '+[direction,value].filter(Boolean).join(' '));
+  values.push(item(id,label,[direction,value].filter(Boolean).join(' ')));
  }
  const cv=computed.find(row=>row.key==='cv');
- if(cv)values.push(cv.label+' '+cv.value);
+ if(cv)values.push(item('cv',cv.label,cv.value));
  const photos=Object.values(form.measurementPhotos||{}).filter(photo=>safePhoto(photo?.data)).length;
- if(photos)values.push('측정 사진 '+photos+'장');
- return values;
+ if(photos)values.push(item('photos','측정 사진',photos+'장'));
+ return {values,highlights};
+}
+
+const headlineFields={
+ basic:{
+  'basic-falls':'낙상','basic-pain-rest':'NRS 안정','basic-pain-activity':'NRS 동작',
+  'basic-pain-current':'NRS 현재','basic-before-pain':'NRS 운동 전','basic-pain-night':'NRS 야간',
+ },
+ tug:{'tug-original':'TUG'},
+ 'one-leg':{'ols-open-right':'OLS 눈 뜸 · 우','ols-open-left':'OLS 눈 뜸 · 좌','ols-closed-right':'OLS 눈 감음 · 우','ols-closed-left':'OLS 눈 감음 · 좌'},
+};
+const scoreLabels={mbi:'K-MBI','moca-k':'MoCA-K','moca-k2':'K-MoCA',satisfaction:'만족도'};
+function readingHighlights(assessment,fields,readings,key){
+ const headlines=headlineFields[key];
+ if(!headlines)return [];
+ return Object.entries(headlines).flatMap(([id,label])=>{
+  const reading=readings.find(entry=>entry.id===id);
+  if(!reading)return [];
+  const spec=assessment.fields.find(field=>field.id===id),raw=fields[id];
+  if(spec.type!=='number'||!measurementValueValid(spec,raw)||reading.value==='입력 확인 필요'){
+   return [item(id,label,reading.value)];
+  }
+  const options=spec.nrs?{max:10}:{unit:'초'};
+  if(key==='tug'){
+   options.basis=JSON.stringify(['tug-distance','tug-pace','tug-aid','tug-assistance'].map(id=>String(fields[id]??'')));
+   options.note=[fields['tug-distance']?fields['tug-distance']+'m':'',fields['tug-aid']].filter(Boolean).join(' · ');
+  }
+  return [metric(id,label,Number(raw),options)];
+ });
 }
 
 function comparisonResults(visit,key){
  const form=formFor(visit,key),fields=form.fields||{},assessment=getAssessment(key,form.mobility);
  if(assessment.musculoskeletal)return clinicalResults(assessment,fields);
  const summary=workflowProgress(assessment,form,summarize(assessment,form.answers,fields));
- let values=[];
+ let values=[],highlights=[];
  if(key==='fac'){
-  if(summary.answered)values.push(summary.total+'등급');
+  if(summary.answered)highlights.push(metric(key,'FAC',summary.total,{unit:'등급'}));
  }else if(assessment.max!==null&&summary.answered){
-  const mobility=key==='mbi'?(form.mobility==='wheelchair'?' · 의자차 대체':' · 보행'):'';
-  values.push(summary.total+'/'+assessment.max+'점'+mobility+(summary.complete?'':' · 부분 점수 ('+summary.answered+'/'+assessment.items.length+' 항목)'));
-  if((assessment.reference||key==='sppb')&&new Set(Object.values(form.answeredAt||{})).size>1)values.push('여러 날짜에 걸쳐 기록');
+  const mobility=key==='mbi'?(form.mobility==='wheelchair'?'의자차 대체':'보행'):'';
+  const partial=summary.complete?'':'부분 '+summary.answered+'/'+assessment.items.length+'문항';
+  const multipleDays=(assessment.reference||key==='sppb')&&new Set(Object.values(form.answeredAt||{})).size>1;
+  highlights.push(metric(key,scoreLabels[key]||assessment.code,summary.total,{
+   max:assessment.max,eligible:summary.complete&&!multipleDays,
+   basis:key==='moca-k'?String(summary.adjustment):'',
+   note:[partial,mobility,multipleDays?'여러 날짜에 걸쳐 기록':''].filter(Boolean).join(' · '),
+  }));
  }
  if(assessment.max===null||key==='sppb'){
   const readings=fieldResults(assessment,fields,key);
-  if(key==='spinal-asymmetry')values=spinalResults(fields,readings,form);
+  if(key==='spinal-asymmetry')({values,highlights}=spinalResults(fields,readings,form));
   else if(readings.some(({id})=>!setupFields.has(id))){
-   values.push(...readings.map(({label,value})=>label+' '+value));
+   highlights.push(...readingHighlights(assessment,fields,readings,key));
+   const headlineIds=new Set(highlights.map(({id})=>id));
+   values.push(...readings.filter(({id})=>!headlineIds.has(id)));
    if(['grip','circumference'].includes(key)){
     const derived=computedMeasurements(key,fields).filter(row=>!['미측정','계산 전'].includes(row.value)&&!row.label.startsWith('근감소증'));
-    values.unshift(...derived.map(row=>row.label+' '+row.value));
+    values.unshift(...derived.map(row=>item(row.label,row.label,row.value)));
    }
   }
  }
  if(key==='sppb'&&!summary.complete){
-  for(const item of assessment.items){
-   const score=form.answers?.[item.id];
-   if(Number.isInteger(score)&&score>=0&&score<=4&&!summary.selected.find(x=>x.item===item)?.option){
-    values.push(item.title+' '+score+'점 (이전 수기 채점)');
+  const saved=[];
+  for(const entry of assessment.items){
+   const score=form.answers?.[entry.id];
+   if(Number.isInteger(score)&&score>=0&&score<=4&&!summary.selected.find(x=>x.item===entry)?.option){
+    saved.push(score);
+    values.push(item(entry.id,entry.title,score+'점 (이전 수기 채점)'));
    }
+  }
+  if(saved.length&&!summary.answered){
+   highlights.push(metric(key,'SPPB',saved.reduce((sum,score)=>sum+score,0),{
+    max:assessment.max,eligible:false,note:'이전 수기 '+saved.length+'/3문항',
+   }));
   }
  }
  if(key==='bbs'){
-  for(const item of assessment.items){
-   const rule=bbsTimed[item.id];
+  for(const entry of assessment.items){
+   const rule=bbsTimed[entry.id];
    if(!rule)continue;
    for(const side of rule.bilateral?['right','left']:['']){
-    const raw=fields[item.id+'-seconds'+(side?'-'+side:'')];
-    if(hasReading(raw))values.push(item.title+(side==='right'?' 우':side==='left'?' 좌':'')+' '+raw+'초');
+    const id=entry.id+'-seconds'+(side?'-'+side:''),raw=fields[id];
+    if(hasReading(raw))values.push(item(id,entry.title+(side==='right'?' 우':side==='left'?' 좌':''),raw+'초'));
    }
   }
  }
  if(assessment.reference&&Object.values(form.drawings||{}).some(strokes=>Array.isArray(strokes)&&strokes.some(stroke=>stroke?.length))){
-  values.push('그리기 기록 있음');
+  values.push(item('drawings','그리기','기록 있음'));
  }
- if(!values.length&&assessment.reference){
-  values.push(...fieldResults(assessment,fields,key).filter(({id})=>!/(examiner|education)$/.test(id)).map(({label,value})=>label+' '+value));
+ if(!values.length&&!highlights.length&&assessment.reference){
+  values=fieldResults(assessment,fields,key).filter(({id})=>!/(examiner|education)$/.test(id));
  }
- return values.length?[{id:key,values}]:[];
+ return values.length||highlights.length?[{id:key,values,highlights}]:[];
 }
 
 function measuredVisits(patient){
@@ -167,28 +217,98 @@ function comparisonRows(initial,final,between){
   for(const [visit,side] of [[initial,'initial'],[final,'final'],...between.map(visit=>[visit,'between'])]){
    for(const entry of visit?.results.get(key)||[]){
     if(!subrows.has(entry.id))subrows.set(entry.id,{label:entry.label});
-    subrows.get(entry.id)[side]=side==='between'?{visit,values:entry.values}:entry.values;
+    subrows.get(entry.id)[side]={visit,...entry};
    }
   }
-  return [...subrows.values()].map(({label,initial,final,between},index)=>({
-   title:assessment.short+(assessment.short.includes(assessment.code)||['만족도','기초·NRS'].includes(assessment.code)?'':' · '+assessment.code),
-   label,initial,final,between:!initial&&!final?between:null,first:index===0,
+  const title=assessment.short+(assessment.short.includes(assessment.code)||['만족도','기초·NRS'].includes(assessment.code)?'':' · '+assessment.code);
+  return [...subrows.values()].map(({label,initial,final,between})=>({
+   key,title,label,initial,final,between:!initial&&!final?between:null,
   }));
  });
 }
 
-function comparisonTable(initial,final,between){
- const rows=comparisonRows(initial,final,between);
- const readings=values=>values?.length?values.map(value=>'<span>'+e(value)+'</span>').join(''):'<span class="comparison-empty">—</span>';
- const column=(label,visit)=>label+'<small>'+e(visit?visitLabel(visit):'회차 미선택')+'</small>';
- return `<table class="comparison-table">
-  <colgroup><col class="comparison-item-col"><col><col></colgroup>
-  <thead><tr><th scope="col">평가 항목</th><th scope="col">${column('초기평가',initial)}</th><th scope="col">${column('종료평가',final)}</th></tr></thead>
-  <tbody>${rows.map(row=>`<tr class="${row.first?'comparison-group-start':''}">
-   <th scope="row">${row.first?e(row.title):''}${row.label?'<small>'+e(row.label)+'</small>':''}</th>
-   ${row.between?`<td colspan="2" class="comparison-interim"><strong>중간 기록 · ${e(visitLabel(row.between.visit))}</strong>${readings(row.between.values)}</td>`:`<td>${readings(row.initial)}</td><td>${readings(row.final)}</td>`}
-  </tr>`).join('')}</tbody>
- </table><p class="comparison-legend">— 해당 회차에 측정 기록 없음 · 중간 기록은 두 회차 사이의 가장 최근 결과</p>`;
+function pairEntries(initial=[],final=[]){
+ const pairs=new Map(initial.map(entry=>[entry.id,{label:entry.label,initial:entry}]));
+ for(const entry of final){
+  if(!pairs.has(entry.id))pairs.set(entry.id,{label:entry.label});
+  pairs.get(entry.id).final=entry;
+ }
+ return [...pairs.values()];
+}
+
+const missing='<span class="comparison-empty">—</span>';
+const column=(label,visit)=>label+'<small>'+e(visit?visitLabel(visit):'회차 미선택')+'</small>';
+const scoreOrder=['basic','bbs','sppb','one-leg','fac','tug','mbi','sgds','spinal-asymmetry'];
+const scoreRank=key=>scoreOrder.includes(key)?scoreOrder.indexOf(key):scoreOrder.length;
+
+function scoreChange(initial,final){
+ if(!initial||!final)return missing;
+ if(initial.eligible===false||final.eligible===false)return '<small>차이 산출 보류</small>';
+ if(initial.max!==final.max||initial.basis!==final.basis)return '<small>조건 다름</small>';
+ if(initial.number===undefined||final.number===undefined){
+  return initial.id==='basic-falls'&&initial.value!==final.value?'<strong class="comparison-change">변경</strong>':missing;
+ }
+ const change=Number((final.number-initial.number).toFixed(2));
+ if(!change)return '<span class="comparison-unchanged">0'+e(final.unit)+'</span>';
+ return '<strong class="comparison-change">'+e((change>0?'↑ +':'↓ −')+Math.abs(change)+final.unit)+'</strong>';
+}
+
+function highlightTable(rows,initial,final){
+ const highlights=rows.slice().sort((a,b)=>scoreRank(a.key)-scoreRank(b.key)).flatMap(row=>{
+  if(row.between)return (row.between.highlights||[]).map(entry=>({label:entry.label,between:entry,visit:row.between.visit}));
+  return pairEntries(row.initial?.highlights,row.final?.highlights);
+ });
+ if(!highlights.length)return '';
+ const score=entry=>entry?'<strong class="comparison-score">'+e(entry.value)+'</strong>'+(entry.note?'<small>'+e(entry.note)+'</small>':''):missing;
+ return `<section class="comparison-summary" aria-label="총점 및 주요 측정값">
+  <h2>총점 및 주요 측정값</h2>
+  <table class="comparison-table comparison-score-table">
+   <colgroup><col class="comparison-score-name"><col><col><col class="comparison-score-change"></colgroup>
+   <thead><tr><th scope="col">평가 항목</th><th scope="col">${column('초기평가',initial)}</th><th scope="col">${column('종료평가',final)}</th><th scope="col">차이</th></tr></thead>
+   <tbody>${highlights.map(row=>`<tr><th scope="row">${e(row.label)}</th>
+    ${row.between?`<td colspan="3" class="comparison-interim">${score(row.between)} <small>중간 기록 · ${e(visitLabel(row.visit))}</small></td>`:`<td>${score(row.initial)}</td><td>${score(row.final)}</td><td>${scoreChange(row.initial,row.final)}</td>`}
+   </tr>`).join('')}</tbody>
+  </table>
+  <p class="comparison-legend">차이 = 종료 − 초기. —는 해당 기록 또는 비교 가능한 값이 없는 경우입니다.</p>
+ </section>`;
+}
+
+function detailReadings(pairs,side){
+ if(!pairs.length||!pairs.some(pair=>pair[side]))return missing;
+ const changed=(initial,final)=>initial&&final&&(initial.value!==final.value||initial.method!==final.method);
+ const entryValue=(pair)=>{
+  const entry=pair[side];
+  if(!entry)return missing;
+  const different=side==='final'&&changed(pair.initial,pair.final);
+  return `<span class="${different?'comparison-changed-value':''}">${e(entry.value)}${entry.method?' <small>'+e(entry.method)+'</small>':''}</span>`;
+ };
+ return `<ul class="comparison-readings">${pairs.map(pair=>{
+  const {initial,final,label}=pair;
+  const entries=pairEntries(initial?.entries,final?.entries);
+  const reading=entries.length?entries.map(entry=>`<span class="comparison-side">${e(entry.label)} ${entryValue(entry)}</span>`).join(' / '):entryValue(pair);
+  return `<li>${label?'<b>'+e(label)+'</b> ':''}${reading}</li>`;
+ }).join('')}</ul>`;
+}
+
+function detailTable(rows,initial,final){
+ const withDetails=rows.filter(({initial,final,between})=>initial?.values.length||final?.values.length||between?.values.length);
+ if(!withDetails.length)return '';
+ return `<section class="comparison-detail" aria-label="항목별 측정 기록">
+  <h2>항목별 측정 기록</h2>
+  <table class="comparison-table">
+   <colgroup><col class="comparison-item-col"><col><col></colgroup>
+   <thead><tr><th scope="col">평가 항목</th><th scope="col">${column('초기평가',initial)}</th><th scope="col">${column('종료평가',final)}</th></tr></thead>
+   <tbody>${withDetails.map((row,index)=>{
+    const first=withDetails[index-1]?.key!==row.key;
+    const pairs=pairEntries(row.initial?.values,row.final?.values);
+    return `<tr class="${first?'comparison-group-start':''}">
+     <th scope="row">${first?e(row.title):''}${row.label?'<small>'+e(row.label)+'</small>':''}</th>
+     ${row.between?`<td colspan="2" class="comparison-interim"><strong>중간 기록 · ${e(visitLabel(row.between.visit))}</strong>${detailReadings(pairEntries(row.between.values),'initial')}</td>`:`<td>${detailReadings(pairs,'initial')}</td><td>${detailReadings(pairs,'final')}</td>`}
+    </tr>`;
+   }).join('')}</tbody>
+  </table>
+  <p class="comparison-legend">굵게 밑줄 친 값은 초기와 다른 종료 기록입니다. AROM은 능동, PROM은 수동 가동범위입니다. —는 미기록입니다.</p>
+ </section>`;
 }
 
 function goalTable(){
@@ -222,12 +342,15 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
    ${visits.length?`<div class="comparison-controls comparison-selects">
     <label>초기평가 회차<select data-comparison-initial>${options(visits,visits[initialIndex].id)}</select></label>
     <label>종료평가 회차<select data-comparison-final></select></label>
-   </div><div data-comparison-results></div>${goalTable()}`:'<p class="empty-state">비교할 측정 기록이 없습니다.</p>'}
+   </div><div data-comparison-results><div data-comparison-summary></div><div data-comparison-details></div>${goalTable()}</div>`:'<p class="empty-state">비교할 측정 기록이 없습니다.</p>'}
   </article>
  </main>`;
  if(!visits.length)return;
  const initialSelect=root.querySelector('[data-comparison-initial]');
  const finalSelect=root.querySelector('[data-comparison-final]');
+ const summaryArea=root.querySelector('[data-comparison-summary]');
+ const detailsArea=root.querySelector('[data-comparison-details]');
+ const goalArea=root.querySelector('.comparison-goals');
  const updateFinal=(selectedId)=>{
   const remaining=visits.slice(initialSelect.selectedIndex+1);
   const target=remaining.find(visit=>visit.id===selectedId)||(selectedId===''?null:remaining.at(-1));
@@ -237,7 +360,10 @@ export function renderAssessmentComparison({root,patient,returnHash,selection,on
  const updateTable=()=>{
   const initial=visits[initialSelect.selectedIndex],finalIndex=visits.findIndex(visit=>visit.id===finalSelect.value);
   const final=visits[finalIndex],between=final?visits.slice(initialSelect.selectedIndex+1,finalIndex):[];
-  root.querySelector('[data-comparison-results]').innerHTML=comparisonTable(initial,final,between);
+  const rows=comparisonRows(initial,final,between);
+  summaryArea.innerHTML=highlightTable(rows,initial,final);
+  detailsArea.innerHTML=detailTable(rows,initial,final);
+  (summaryArea.firstElementChild?summaryArea:detailsArea).after(goalArea);
   onSelection({initialId:initial.id,finalId:final?.id||''});
  };
  initialSelect.onchange=()=>{updateFinal(finalSelect.value);updateTable();};
