@@ -1,8 +1,10 @@
-import {spinalResultSections} from './spinal-result.js';
+import {spinalResultSections,bindSpinalResultPhotos} from './spinal-result.js';
 import {basicSummaryRows,sgdsInterpretation,basicReportContents} from './basic-assessment.js';
 import {clinicalResultTable} from './musculoskeletal.js';
 import {escape as e,icon} from './icons.js';
 import {computedMeasurements,measurementValueValid} from './extra-assessments.js';
+import {closureReminder} from './assessment-closure.js';
+import {mountMocaDrawing,legacyObservation} from './moca-ui.js';
 import {completionDate} from './assessment-workflow.js';
 import {timedCriterion,criterionState,modeKey,bbsTimed} from './timed-criteria.js';
 import {scoringVersion} from './clinical-scoring.js';
@@ -21,4 +23,21 @@ export function resultContents(a,f,s,{patient:p,visit:v,key}){
  if(!spinal)measurements.push(...computedMeasurements(key,fields,{birth:p.identity.birth,date:v.date,visit:v}));
  const drawings=a.reference?['0','1','2']:Object.keys(f.drawings||{});
  return `<article class="result-sheet compact-result one-page-sheet  ${a.reference?'moca-result':''}${spinal?'spinal-result':''}"><header class="result-header"><span class="result-brand">${icon('plus')} PTcare</span><span>통합돌봄서비스 · 방문운동서비스 플랫폼</span></header><div class="result-title"><span class="eyebrow">${e(a.english)}</span><h1>${e(a.title)}</h1><p>${v.sequence}회차 · ${s.complete?'평가 완료 · '+e(completionDate(s.completedAt)):'미완료 · 부분 기록'}${key==='mbi'&&f.mobility==='wheelchair'?' · 의자차 대체':''}</p></div><dl class="result-person"><div><dt>대상자</dt><dd>${e(p.identity.name)}</dd></div><div><dt>평가일</dt><dd>${e(v.date)}</dd></div><div><dt>생년월일</dt><dd>${e(p.identity.birth)}</dd></div></dl>${spinal?spinalResultSections(a,f,p):`<section class="result-score"><div><span>${a.max===null?'측정 기록':s.complete?'평가 총점':'미완료 · 부분 점수'}</span><p>${a.max===null?s.measured+'개 측정 기록':s.answered+' / '+a.items.length+'항목 채점'}${a.code==='MoCA-K'?` · 원점수 ${s.raw} + 교육 보정 ${s.adjustment}${s.educationKnown?' · 30점 상한':' (교육년수 확인 필요)'}`:''}</p></div><div><strong>${a.max===null?s.measured:s.total}</strong><span>${a.max===null?'개':' / '+a.max+'점'}</span></div></section>`}${(a.reference||key==='sppb')&&dates.length>1?'<p class="result-footnote">여러 날짜에 걸친 기록: 표준 시행 총점으로 해석하지 마세요.</p>':''}${a.sgds?`<p class="result-footnote">${e(sgdsInterpretation(s))}</p>`:''}${a.musculoskeletal?clinicalResultTable(a,f):''}${a.items.length?`<div class="result-tables">${a.reference?table(s.selected.slice(0,Math.ceil(s.selected.length/2)))+table(s.selected.slice(Math.ceil(s.selected.length/2))):table(s.selected)}</div>`:''}${measurements.length?`<section class="result-measurements"><h2>측정값 · 시행 기록</h2><dl>${measurements.map(row=>`<div><dt>${e(row.label)}</dt><dd>${e(row.value)}</dd></div>`).join('')}</dl></section>`:''}${drawings.length?`<section class="result-drawings"><h2>그리기 기록 · 치료사 채점</h2><div class="drawing-thumbnails">${drawings.map(id=>`<figure><figcaption>${e(['길 만들기','정육면체','시계'][Number(id)]||'그리기')}</figcaption>${f.drawings?.[id]?.length?`<canvas width="${f.drawingSizes?.[id]?.width||800}" height="${f.drawingSizes?.[id]?.height||350}" data-result-drawing="${id}"></canvas>`:'<div class="no-drawing">화면 그리기 기록 없음</div>'}</figure>`).join('')}</div></section>`:''}${f.note||f.comment?`<section class="result-comment"><h2>${key==='satisfaction'?'건의 및 개선사항':'평가 메모'}</h2><p>${e(f.comment||f.note)}</p></section>`:''}<footer class="result-footer"><span>${e(a.source||a.english)} · 규칙 ${scoringVersion}</span><span>미평가와 0점, 기준 충족 확인과 실제 측정값을 구분합니다. 해석은 담당 전문가가 확인하세요.</span></footer></article>`;
+}
+
+
+export function assessmentPrintSheet(assessment,form,summary,context){
+ const html=resultContents(assessment,form,summary,context);
+ if(!summary.closed)return html;
+ const detail=summary.complete?'필수항목 작성 완료':'미완료 '+closureReminder(assessment,form,summary).length+'개 · 미평가와 부분 점수 유지';
+ return html.replace('</header>',`</header><p class="result-closure-note">치료사 종료 · ${e(completionDate(summary.closedAt))} · ${detail}</p>`);
+}
+
+export function bindAssessmentPrintSheet(root,assessment,form,modal){
+ if(assessment.code==='SCA')bindSpinalResultPhotos(root,modal);
+ return [...root.querySelectorAll('[data-result-drawing]')].map(canvas=>{
+  const id=canvas.dataset.resultDrawing;
+  canvas.style.pointerEvents='none';
+  return mountMocaDrawing(canvas,form.drawings?.[id],()=>{},assessment,id,{legacy:legacyObservation(form,id),editable:false}).ready;
+ });
 }

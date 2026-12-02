@@ -1,3 +1,4 @@
+import {safePhoto} from './charting/service-record.js';
 import {criterionState} from './timed-criteria.js';
 import {assessmentClosed} from './assessment-closure.js';
 import {assessmentOrder,getAssessment} from './data.js';
@@ -11,6 +12,7 @@ export function hasAssessmentRecord(visit,key){
  const a=getAssessment(key,raw?.mobility);if(!a)return false;
  const f=formFor(visit,key);
  if(assessmentClosed(f))return true;
+ if(key==='spinal-asymmetry'&&Object.values(f.measurementPhotos||{}).some(photo=>safePhoto(photo?.data)))return true;
  if(a.items.some(item=>typeof f.answers?.[item.id]==='number'&&Number.isFinite(f.answers[item.id])))return true;
  if(entered(f.note)||entered(f.comment))return true;
  if(Object.values(f.drawings||{}).some(strokes=>Array.isArray(strokes)&&strokes.some(stroke=>Array.isArray(stroke)&&stroke.length)))return true;

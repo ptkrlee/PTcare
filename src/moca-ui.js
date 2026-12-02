@@ -30,7 +30,9 @@ export function renderMocaQuestions({assessment:a,form:f,summary:s,key,renderFie
 export function mountMocaDrawing(canvas,strokes,onChange,a,id,{legacy=false,editable=true}={}){
  let image=null,controller;const background=id==='0'&&!legacy?ctx=>{if(!image?.complete||!image.naturalWidth)return;const [x,y,w,h]=crops[a.reference].trail,scale=Math.min(canvas.width/w,canvas.height/h),dw=w*scale,dh=h*scale;ctx.drawImage(image,x,y,w,h,(canvas.width-dw)/2,(canvas.height-dh)/2,dw,dh);}:null;
  if(background){image=new Image();image.onload=()=>controller?.redraw();image.src='/reference/'+a.reference;}
- controller=mountDrawing(canvas,strokes,onChange,{background,editable});return controller;
+ controller=mountDrawing(canvas,strokes,onChange,{background,editable});
+ controller.ready=image?image.decode().then(()=>controller.redraw(),()=>{}):Promise.resolve();
+ return controller;
 }
 export function bindMocaDrawings(o){
  const controllers=new Map();const a=o.assessment;

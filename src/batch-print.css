@@ -1,0 +1,15 @@
+.batch-print-picker {margin:12px 0}
+.batch-print-options {max-height:min(46vh,440px);overflow:auto;overscroll-behavior:contain;margin-top:6px}
+.batch-print-options fieldset {border:1px solid #c5d3e1;border-radius:8px;margin:8px 2px 10px 0;padding:4px 8px;min-width:0}
+.batch-print-options legend {padding:0 5px;font-weight:700;color:#17324d}
+.batch-print-option {display:flex;align-items:center;gap:8px;padding:8px;color:#17324d}
+.batch-print-option input {flex:none;accent-color:#17324d;width:17px;height:17px}
+.batch-print-option small {display:block;color:#526174}
+.batch-print-toolbar {flex-wrap:wrap}
+@media screen {
+ .batch-print-item + .batch-print-item {margin-top:22px}
+}
+@media print {
+ .batch-print-item {break-inside:avoid}
+ .batch-print-item + .batch-print-item {break-before:page;page-break-before:always}
+}

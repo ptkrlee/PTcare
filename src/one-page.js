@@ -19,3 +19,13 @@ export function fitOnePage(sheet){
 export function restorePage(sheet){const old=original.get(sheet);if(old){sheet.style.zoom=old.zoom;sheet.style.width=old.width;original.delete(sheet);}}
 window.addEventListener('beforeprint',()=>document.querySelectorAll('.one-page-sheet').forEach(fitOnePage));
 window.addEventListener('afterprint',()=>{document.querySelectorAll('.one-page-sheet').forEach(restorePage);document.getElementById('ptcare-print-measure')?.remove();});
+
+export async function printWhenReady(root,button,drawings=[]){
+ if(!button.isConnected||button.disabled)return;
+ button.disabled=true;
+ try{
+  const photos=[...root.querySelectorAll('.one-page-sheet img')];
+  await Promise.all([document.fonts.ready,...photos.map(photo=>photo.decode().catch(()=>{})),...drawings]);
+  if(button.isConnected)window.print();
+ }finally{if(button.isConnected)button.disabled=false;}
+}
