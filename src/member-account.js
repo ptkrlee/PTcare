@@ -5,7 +5,7 @@ export const requestLabels={verification:'치료사회원 인증',patients:'대�
 export const statusLabels={pending:'검토 중',approved:'승인',rejected:'반려'};
 export async function renderAccount(o){
  const access=o.getAccess(),therapist=(access.member_type||'therapist')==='therapist',verified=therapist&&access.approved;
- o.root.innerHTML=o.header()+`<main class="workspace member-workspace"><a href="#/patients">← 평가 화면</a><section class="identity-card" data-panel-tone="navy"><h1>회원정보 · 이용권 요청</h1><span class="membership-badge">${e(memberLabel(access))}</span><p>${verified?`대상자 최대 ${access.patient_limit}명 · 대상자별 최대 ${access.visit_limit}회차`:'평가·결과지 확인과 인쇄만 이용할 수 있습니다. 평가 내용은 기기·서버에 저장하지 않습니다. 인증 완료 후 대상자 저장과 차팅을 이용할 수 있습니다.'}</p><button class="button secondary" id="account-refresh">회원 상태 · 처리 결과 새로고침</button></section>${therapist&&o.user?.email?`<section class="identity-card" data-panel-tone="rose">
+ o.root.innerHTML=o.header()+`<main class="workspace member-workspace"><a href="#/patients">← 평가 화면</a><section class="identity-card" data-panel-tone="navy"><h1>회원정보 · 이용권 요청</h1><span class="membership-badge">${e(memberLabel(access))}</span><p>${verified?`대상자 최대 ${access.patient_limit}명 · 대상자별 최대 ${access.visit_limit}회차`:'평가·결과지 확인과 인쇄만 이용할 수 있습니다. 평가 내용은 기기·서버에 저장하지 않습니다. 인증 완료 후 대상자 저장과 차팅을 이용할 수 있습니다.'}</p><button class="button secondary" id="account-refresh">회원 상태 · 처리 결과 새로고침</button></section>${o.user?.email?`<section class="identity-card" data-panel-tone="rose">
   <h2>비밀번호 변경</h2>
   <form id="member-password-form" data-inline-action>
    <input type="hidden" name="username" value="${e(o.user.email)}" autocomplete="username">
