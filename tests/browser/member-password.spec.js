@@ -41,21 +41,33 @@ for(const {membership,email,memberLabel} of members){
   await expect(page.locator('.member-workspace .membership-badge')).toHaveText(memberLabel);
   const form=page.locator('#member-password-form');
   const message=form.getByRole('status');
-  await form.getByLabel('현재 비밀번호',{exact:true}).fill('wrong-password-only');
-  await form.getByLabel('새 비밀번호',{exact:true}).fill('new-member-password');
-  await form.getByLabel('새 비밀번호 확인',{exact:true}).fill('different-password');
-  await form.getByRole('button',{name:'비밀번호 변경',exact:true}).click();
+  const currentPassword=form.getByLabel('현재 비밀번호',{exact:true});
+  const newPassword=form.getByLabel('새 비밀번호',{exact:true});
+  const confirmPassword=form.getByLabel('새 비밀번호 확인',{exact:true});
+  const submit=form.getByRole('button',{name:'비밀번호 변경',exact:true});
+  await expect(form.getByText('새 비밀번호는 6자 이상으로 입력해 주세요.')).toBeVisible();
+  await currentPassword.fill('wrong-password-only');
+  await newPassword.fill('24681');
+  await confirmPassword.fill('24681');
+  await submit.click();
+  expect(await newPassword.evaluate(input=>input.validity.tooShort)).toBe(true);
+  expect(await confirmPassword.evaluate(input=>input.validity.tooShort)).toBe(true);
+  expect(updateCalls).toEqual([]);
+
+  await newPassword.fill('246813');
+  await confirmPassword.fill('135792');
+  await submit.click();
   await expect(message).toHaveText('새 비밀번호 확인이 일치하지 않습니다.');
-  await form.getByLabel('새 비밀번호 확인',{exact:true}).fill('new-member-password');
-  await form.getByRole('button',{name:'비밀번호 변경',exact:true}).click();
+  await confirmPassword.fill('246813');
+  await submit.click();
   await expect(message).toHaveText('현재 비밀번호가 올바르지 않습니다.');
   expect(updateCalls).toEqual([]);
 
-  await form.getByLabel('현재 비밀번호',{exact:true}).fill('test-password-only');
-  await form.getByRole('button',{name:'비밀번호 변경',exact:true}).click();
+  await currentPassword.fill('test-password-only');
+  await submit.click();
   await expect(message).toHaveText('비밀번호를 변경했습니다.');
-  await expect(form.getByLabel('현재 비밀번호',{exact:true})).toHaveValue('');
-  expect(updateCalls).toMatchObject([{password:'new-member-password'}]);
+  await expect(currentPassword).toHaveValue('');
+  expect(updateCalls).toMatchObject([{password:'246813'}]);
   await expect(page.getByRole('button',{name:'로그아웃'})).toBeVisible();
  });
 }

@@ -66,7 +66,18 @@ test('recovery link allows a new password even while member access is unavailabl
  await context.route('**/rpc/my_access',async r=>{await new Promise(resolve=>setTimeout(resolve,2500));await r.fulfill({status:503,json:{message:'unavailable'}});});
  const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url');const token=b64({alg:'HS256'})+'.'+b64({sub:id,exp:Math.floor(Date.now()/1000)+3600})+'.mock';
  await page.goto('/#access_token='+token+'&refresh_token=mock&expires_in=3600&token_type=bearer&type=recovery');
- await expect(page.locator('#new-password')).toBeVisible({timeout:2000});await page.locator('#new-password').fill('replacement-password-only');await page.locator('#password-form button').click();await expect(page.locator('#password-form')).toHaveCount(0);expect(password).toBe('replacement-password-only');
+ const newPassword=page.locator('#new-password');
+ const submit=page.getByRole('button',{name:'변경하기',exact:true});
+ await expect(newPassword).toBeVisible({timeout:2000});
+ await newPassword.fill('abcde');
+ await submit.click();
+ expect(await newPassword.evaluate(input=>input.validity.tooShort)).toBe(true);
+ expect(password).toBeUndefined();
+
+ await newPassword.fill('abcdef');
+ await submit.click();
+ await expect(page.locator('#password-form')).toHaveCount(0);
+ expect(password).toBe('abcdef');
  await page.locator('#logout').click();await expect(page.locator('#auth-form')).toBeVisible();
 });
 

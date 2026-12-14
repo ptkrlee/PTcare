@@ -1,5 +1,6 @@
 import {supabase,passwordChangeClient} from './backend.js';
 import {escape as e} from './icons.js';
+import {minimumPasswordLength} from './password-policy.js';
 export const memberLabel=access=>access?.member_type==='general'?'일반회원':access?.approved?'치료사회원 · 인증 완료':'치료사회원 · 인증 대기';
 export const requestLabels={verification:'치료사회원 인증',patients:'대상자 이용권 추가',visits:'대상자별 회차 추가'};
 export const statusLabels={pending:'검토 중',approved:'승인',rejected:'반려'};
@@ -11,10 +12,10 @@ export async function renderAccount(o){
    <input type="hidden" name="username" value="${e(o.user.email)}" autocomplete="username">
    <label>현재 비밀번호<input name="currentPassword" type="password" autocomplete="current-password" required></label>
    <div class="member-password-pair">
-    <label>새 비밀번호<input name="newPassword" type="password" autocomplete="new-password" minlength="10" required></label>
-    <label>새 비밀번호 확인<input name="confirmPassword" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label>새 비밀번호<input name="newPassword" type="password" autocomplete="new-password" minlength="${minimumPasswordLength}" required></label>
+    <label>새 비밀번호 확인<input name="confirmPassword" type="password" autocomplete="new-password" minlength="${minimumPasswordLength}" required></label>
    </div>
-   <p class="helper">새 비밀번호는 10자 이상으로 입력해 주세요.</p>
+   <p class="helper">새 비밀번호는 ${minimumPasswordLength}자 이상으로 입력해 주세요.</p>
    <button class="button primary" type="submit">비밀번호 변경</button>
    <p role="status" id="member-password-feedback"></p>
   </form>
