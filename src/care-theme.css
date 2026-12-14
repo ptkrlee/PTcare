@@ -471,7 +471,7 @@
     background: var(--care-sand);
   }
 
-  .admin-workspace :is(.admin-json, .history-text, .admin-record > details) {
+  .admin-workspace :is(.history-text, .admin-record > details) {
     border-color: var(--care-line);
     background: var(--care-sand);
   }
@@ -483,6 +483,70 @@
     border-radius: 8px;
   }
 
+  .admin-exercise-records {
+    margin-block: 18px 12px;
+  }
+
+  .admin-exercise-records > h3 {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 16px;
+  }
+
+  .admin-read-only {
+    padding: 2px 7px;
+    border: 1px solid var(--care-line);
+    border-radius: 6px;
+    background: var(--care-paper);
+    color: var(--care-muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .admin-chart-panel {
+    margin-block: 6px;
+    border: 1px solid var(--care-line);
+    border-radius: 9px;
+    background: var(--care-paper);
+  }
+
+  .admin-chart-panel[open] {
+    border-color: var(--care-brass);
+  }
+
+  .admin-record .admin-chart-panel > summary {
+    padding: 11px 12px;
+    color: var(--care-ink);
+  }
+
+  .admin-chart-sheet {
+    padding: 0 10px 10px;
+  }
+
+  .admin-chart-sheet .result-sheet {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  .admin-chart-sheet .service-print-table {
+    font-size: 13px;
+  }
+
+  .admin-chart-history {
+    margin-top: 14px;
+    padding: 0 10px;
+    color: var(--care-ink);
+  }
+
+  .admin-chart-history .history-text {
+    padding: 10px 12px;
+    border-radius: 7px;
+  }
+
   .admin-workspace #retire-member-form .button.secondary:not(:disabled) {
     border-color: var(--care-rose-line);
     background: var(--care-rose);
@@ -491,6 +555,22 @@
 }
 
 @media screen and (max-width: 700px) {
+  .admin-chart-sheet {
+    padding-inline: 6px;
+  }
+
+  .admin-chart-sheet .result-sheet {
+    padding: 12px;
+  }
+
+  .admin-chart-sheet .service-print-table th {
+    width: 26%;
+  }
+
+  .admin-chart-sheet .service-print-table {
+    font-size: 12px;
+  }
+
   .workspace .dashboard-intro {
     min-height: 178px;
     margin-top: 16px;
