@@ -48,6 +48,8 @@ import {renderMocaQuestions,bindMocaDrawings} from './moca-ui.js';
 import './mobile-workspace.css';
 import './workspace-panels.css';
 import './premium.css';
+import './auth-entry.css';
+import homeVisitPhoto from './assets/ptcare-home-visit.webp';
 
 const keys=assessmentOrder;
 const displayName=a=>['BBS','MBI','ROM','MMT','MAS'].includes(a.code)?a.code:a.short;
@@ -65,7 +67,7 @@ function progress(assessment,form){
  return workflowProgress(assessment,form,{...s,measured});
 }
 function completionMarkup(s){return s.complete||s.closed?`<span class="completed-badge"><span class="completion-pill">✓ 완료</span><small>${s.closed?'치료사 종료 · ':''}${e(completionDate(s.closed?s.closedAt:s.completedAt))}</small></span>`:'';}
-function header(){return `<header class="site-header"><div class="header-inner"><a class="brand" href="#/patients"><span class="brand-mark">${icon('plus')}</span><span>PTcare<small>VISITING EXERCISE CARE</small></span></a><span class="header-divider"></span><span class="header-caption"><span>통합돌봄</span><span>방문운동서비스 플랫폼</span></span>${session?`${access?.is_admin?'<a class="button secondary compact" href="#/admin">관리자</a>':''}<a class="button secondary compact" href="#/account">회원정보 · 요청</a>${access?`<span class="header-member-kind">${e(memberLabel(access))}</span>`:''}<span class="account-email">${e(session.user.email)}</span><button class="button secondary compact" id="logout">로그아웃</button>`:`<span class="private-badge">${icon('lock')} 치료사별 기록 관리</span>`}</div></header>`;}
+function header({authEntry=false}={}){return `<header class="site-header${authEntry?' auth-entry-header':''}"><div class="header-inner"><a class="brand" href="#/patients"><span class="brand-mark">${icon('plus')}</span><span>PTcare<small>VISITING EXERCISE CARE</small></span></a><span class="header-divider"></span><span class="header-caption"><span>통합돌봄</span><span>방문운동서비스 플랫폼</span></span>${session?`${access?.is_admin?'<a class="button secondary compact" href="#/admin">관리자</a>':''}<a class="button secondary compact" href="#/account">회원정보 · 요청</a>${access?`<span class="header-member-kind">${e(memberLabel(access))}</span>`:''}<span class="account-email">${e(session.user.email)}</span><button class="button secondary compact" id="logout">로그아웃</button>`:`<span class="private-badge">${icon('lock')} 치료사별 기록 관리</span>`}</div></header>`;}
 function footer(){return `<footer><span class="footer-brand">PTcare</span><span>작은 움직임에서 시작하는 더 나은 일상.</span><span>${store?.temporary?'평가 전용 · 저장 없음':'회원별 기록 · 자동저장'}</span></footer>`;}
 function savingBar(){if(store?.temporary)return '<div class="save-bar temporary-mode"><span role="status">평가 전용 · 기기/서버 저장 없음 · 새로고침 시 초기화</span><a href="#/account">치료사회원 인증 요청</a></div>';return `<div class="save-bar"><span class="save-status" role="status" aria-live="polite" data-save-status></span><button type="button" class="text-button" id="sync-now">다시 동기화</button></div><div class="sync-issues" data-sync-issues></div>`;}
 function render(){
@@ -106,7 +108,42 @@ async function refreshAccess(){
 function renderAccessGate(){root.innerHTML=header()+`<main class="workspace"><section class="identity-card auth-card"><h1>${accessError?'이용 권한 확인 필요':'치료사 승인 대기'}</h1><p>${e(accessError||'관리자 승인 후 무료로 대상자 1명, 대상자별 최대 8회차의 평가와 기록을 이용할 수 있습니다.')}</p><p>회차 안에서는 여러 평가와 경과기록을 이어서 작성할 수 있습니다. 추가 대상자와 회차는 관리자가 이용권으로 부여합니다.</p><button class="button primary" id="refresh-access">승인 상태 다시 확인</button></section>${footer()}</main>`;bindHeader();document.querySelector('#refresh-access').onclick=async event=>{event.target.disabled=true;await refreshAccess();render();};}
 async function checkAllocation(patientId){await refreshAccess();const issue=accessError||allocationIssue(access,store.documents(),patientId);if(issue){modal(`<h2>이용 한도 안내</h2><p>${e(issue)}</p><a class="button primary" href="#/account" data-close>이용권 추가 요청하기</a><button class="button secondary" data-close>닫기</button>`);return false;}return true;}
 function renderAuth(){
- root.innerHTML=header()+`<main class="workspace"><section class="intro"><div class="eyebrow"><span class="tiny-dot"></span> EVERYDAY MOVEMENT, BETTER CARE</div><h1>한 번의 체크로,<br class="mobile-break"> 이어지는 평가 기록.</h1><p>대상자별로 평가를 시작하고, 다음 방문에도 이어서 작성하세요.<br>입력할 때마다 임시 보존하고 로그인한 계정에 동기화합니다.</p><div class="intro-art">${careIllustration}</div></section><section class="auth-card identity-card"><div class="section-title"><span class="step">01</span><h2>${authMode==='signup'?'PTcare 회원가입':'PTcare 로그인'}</h2></div>${!configured?'<div class="instruction setup-warning"><p><strong>로그인·저장 서버 연결이 필요합니다.</strong><br>관리자가 Supabase 데이터베이스와 Vercel 환경 변수를 연결하면 사용할 수 있습니다. 연결 전에는 실제 대상자 정보를 입력할 수 없습니다.</p></div>':''}<form id="auth-form">${authMode==='signup'?'<label>회원 구분<select id="signup-member-type" required><option value="general">일반회원</option><option value="therapist">치료사회원 · 관리자 인증 후 저장 가능</option></select></label>':''}<label>이메일<input id="auth-email" type="email" autocomplete="email" required ${!configured?'disabled':''}></label><label>비밀번호${authMode==='signup'?` (${minimumPasswordLength}자 이상)`:''}<input id="auth-password" type="password" autocomplete="${authMode==='signup'?'new-password':'current-password'}" minlength="${authMode==='signup'?minimumPasswordLength:1}" required ${!configured?'disabled':''}></label><p class="auth-message" role="status">${e(authMessage)}</p><button class="button primary" type="submit" ${!configured?'disabled':''}>${authMode==='signup'?'가입하기':'로그인'}</button></form><div class="auth-actions"><button class="text-button" id="switch-auth">${authMode==='signup'?'기존 계정으로 로그인':'새 계정 만들기'}</button><button class="text-button" id="reset-password" ${!configured?'disabled':''}>비밀번호 재설정</button></div><p class="helper">본인 계정으로 가입해 주세요. 일반회원과 인증 대기 중인 치료사회원은 저장 없이 평가·결과지 인쇄를 이용할 수 있습니다. 일반 치료사는 본인의 기록만 볼 수 있으며, 서비스 관리자는 운영을 위해 전체 기록을 읽기 전용으로 열람할 수 있습니다. 치료사회원 인증 완료 후 저장 기능의 무료 한도는 대상자 1명 · 대상자별 8회차입니다. 공용 기기는 사용 후 로그아웃하세요.</p></section>${footer()}</main>`;
+ const signingUp=authMode==='signup';
+ root.innerHTML=`<div class="auth-entry-shell">
+  ${header({authEntry:true})}
+  <main class="auth-entry">
+   <section class="auth-entry-panel" aria-labelledby="auth-entry-title">
+    <div class="auth-entry-content">
+     <h1 id="auth-entry-title">${signingUp?'회원가입':'로그인'}</h1>
+     ${!configured?'<div class="instruction setup-warning"><p><strong>로그인·저장 서버 연결이 필요합니다.</strong><br>관리자가 Supabase 데이터베이스와 Vercel 환경 변수를 연결하면 사용할 수 있습니다. 연결 전에는 실제 대상자 정보를 입력할 수 없습니다.</p></div>':''}
+     <form id="auth-form" class="auth-entry-form">
+      ${signingUp?'<label>회원 구분<select id="signup-member-type" required><option value="general">일반회원</option><option value="therapist">치료사회원 · 관리자 인증 후 저장 가능</option></select></label>':''}
+      <label>이메일<input id="auth-email" type="email" autocomplete="email" required ${!configured?'disabled':''}></label>
+      <label>비밀번호${signingUp?` (${minimumPasswordLength}자 이상)`:''}<input id="auth-password" type="password" autocomplete="${signingUp?'new-password':'current-password'}" minlength="${signingUp?minimumPasswordLength:1}" required ${!configured?'disabled':''}></label>
+      <p class="auth-message" role="status">${e(authMessage)}</p>
+      <button class="button primary" type="submit" ${!configured?'disabled':''}>${signingUp?'가입하기':'로그인'}</button>
+     </form>
+     <div class="auth-entry-actions">
+      <button class="text-button" type="button" id="switch-auth">${signingUp?'기존 계정으로 로그인':'새 계정 만들기'}</button>
+      <button class="text-button" type="button" id="reset-password" ${!configured?'disabled':''}>비밀번호 재설정</button>
+     </div>
+     <details class="auth-entry-access">
+      <summary>회원 유형별 이용 안내</summary>
+      <p>일반회원과 인증 대기 중인 치료사회원은 저장 없이 평가와 결과지 인쇄를 이용할 수 있습니다.</p>
+      <p>인증된 치료사회원은 본인의 기록을 관리할 수 있습니다. 무료 저장 한도는 대상자 1명, 대상자별 8회차입니다. 운영 관리자는 기록을 읽기 전용으로 열람할 수 있습니다.</p>
+      <p>본인 계정으로 가입해 주세요. 공용 기기는 사용 후 로그아웃하세요.</p>
+     </details>
+    </div>
+   </section>
+   <section class="auth-entry-visual" aria-labelledby="auth-entry-visual-title">
+    <img src="${homeVisitPhoto}" alt="" width="1080" height="1350" fetchpriority="high">
+    <div class="auth-entry-copy">
+     <h2 id="auth-entry-visual-title">방문운동 평가와 기록을<br>한곳에서.</h2>
+     <p>대상자별로 평가를 남기고 다음 방문에서도 이어서 관리하세요.</p>
+    </div>
+   </section>
+  </main>
+ </div>`;
  document.querySelector('#switch-auth').onclick=()=>{authMode=authMode==='signup'?'login':'signup';authMessage='';renderAuth();};
  document.querySelector('#auth-form').onsubmit=async event=>{
   event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;
