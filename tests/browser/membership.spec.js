@@ -1,8 +1,28 @@
 import {test,expect} from '@playwright/test';
 import {mockCloud,login,patient} from './mock-cloud.js';
 async function signIn(page,email){await page.goto('/');await page.locator('#auth-email').fill(email);await page.locator('#auth-password').fill('test-password-only');await page.locator('#auth-form button').click();}
-test('signup offers general/therapist categories and sends no self-approval metadata',async({page,context})=>{
- const cloud=mockCloud();await cloud.attach(context);await page.goto('/');await page.locator('#switch-auth').click();await expect(page.locator('#signup-member-type')).toHaveValue('general');await page.locator('#signup-member-type').selectOption('therapist');await page.locator('#auth-email').fill('new-member@example.test');await page.locator('#auth-password').fill('test-password-only');await page.locator('#auth-form button').click();await expect(page.locator('.auth-message')).toContainText('가입 확인 메일');const account=[...cloud.access.values()].find(a=>a.email==='new-member@example.test');expect(account.member_type).toBe('therapist');expect(account.approved).toBe(false);expect(cloud.notifications[0].kind).toBe('signup');
+test('signup requires six password characters and sends no self-approval metadata',async({page,context})=>{
+ const cloud=mockCloud();
+ await cloud.attach(context);
+ await page.goto('/');
+ await page.locator('#switch-auth').click();
+ await expect(page.locator('#signup-member-type')).toHaveValue('general');
+ await page.locator('#signup-member-type').selectOption('therapist');
+ await page.locator('#auth-email').fill('new-member@example.test');
+ const password=page.getByLabel('비밀번호 (6자 이상)',{exact:true});
+ const submit=page.getByRole('button',{name:'가입하기',exact:true});
+ await password.fill('abcde');
+ await submit.click();
+ expect(await password.evaluate(input=>input.validity.tooShort)).toBe(true);
+ expect(cloud.notifications).toHaveLength(0);
+
+ await password.fill('abcdef');
+ await submit.click();
+ await expect(page.locator('.auth-message')).toContainText('가입 확인 메일');
+ const account=[...cloud.access.values()].find(a=>a.email==='new-member@example.test');
+ expect(account.member_type).toBe('therapist');
+ expect(account.approved).toBe(false);
+ expect(cloud.notifications[0].kind).toBe('signup');
 });
 test('general member can assess and print, with no patient saved locally or on the server',async({page,context})=>{
  const cloud=mockCloud();await cloud.attach(context);await signIn(page,'general@example.test');await page.locator('#temporary-patient-form [name=name]').fill('저장하지 않을 가상 이름');await page.locator('#temporary-patient-form [name=birth]').fill('1950-01-01');await page.locator('#temporary-patient-form button').click();await page.locator('.evaluation-card[href$="/bbs"]').first().click();await page.locator('#bbs-0-0').check();await expect(page.locator('[data-total]')).toHaveText('4');await expect(page.locator('.temporary-mode')).toContainText('저장 없음');
