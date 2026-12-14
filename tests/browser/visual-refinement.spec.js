@@ -30,8 +30,14 @@ test('compact recall choices expose version-specific hints and do not move the s
   const before=await card.boundingBox(),scroll=await page.evaluate(()=>scrollY);await field(page,key+'-cue-1','단서 없이 회상');const after=await card.boundingBox();expect(Math.abs(after.y-before.y)).toBeLessThan(2);expect(Math.abs(after.height-before.height)).toBeLessThan(2);expect(Math.abs(await page.evaluate(()=>scrollY)-scroll)).toBeLessThan(2);await field(page,key+'-cue-1','범주 단서 후 회상');expect(Math.abs((await card.boundingBox()).height-before.height)).toBeLessThan(2);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);if(key==='moca-k2')await page.screenshot({path:'/tmp/ptcare-compact-recall-stable.png'});}
 });
 
-test('brand palette and original care illustration are visible on the mobile landing screen',async({page,context})=>{
- const cloud=mockCloud();await cloud.attach(context);await page.setViewportSize({width:390,height:844});await login(page);await expect(page.locator('.care-illustration')).toBeVisible();expect(await page.locator('.site-header').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(23, 50, 77)');await page.screenshot({path:'/tmp/ptcare-brand-mobile.png',fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+test('the care photo and patient actions fit the mobile therapist landing screen',async({page,context})=>{
+ const cloud=mockCloud();await cloud.attach(context);await page.setViewportSize({width:390,height:844});await login(page);
+ const photo=page.locator('.dashboard-intro-photo img');
+ await expect(photo).toBeVisible();
+ expect(await photo.evaluate(async img=>{await img.decode();return img.naturalWidth;})).toBeGreaterThan(0);
+ await expect(page.getByRole('button',{name:'대상자 등록'})).toBeVisible();
+ await expect(page.getByRole('textbox',{name:'대상자 검색'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
 test('choosing the last recall answer and displaying completion does not shift the mobile card',async({page,context})=>{
