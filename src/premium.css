@@ -1,12 +1,12 @@
 :root {
- --service-ink:#142741;
- --service-navy:#102239;
+ --service-ink:var(--care-ink);
+ --service-navy:var(--care-ink);
  --service-blue:#274664;
- --service-silver:#c6d2df;
- --service-gold:#ab8448;
- --service-gold-light:#ecd8a7;
- --service-gradient:linear-gradient(112deg,#101e33 0%,#182e48 55%,#294967 100%);
- --service-metal:linear-gradient(112deg,#fff 0%,#f8fafc 48%,#e8edf4 100%);
+ --service-silver:var(--care-line);
+ --service-gold:var(--care-brass);
+ --service-gold-light:var(--care-brass-light);
+ --service-gradient:var(--care-dark);
+ --service-metal:linear-gradient(112deg,var(--care-paper),var(--care-sand));
  --result-positive:#a51427;
 }
 

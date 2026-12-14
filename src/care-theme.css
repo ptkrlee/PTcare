@@ -1,0 +1,521 @@
+:root {
+  --care-ink: #192b3b;
+  --care-muted: #52606a;
+  --care-canvas: #f7f5f0;
+  --care-header: #fbf9f5;
+  --care-paper: #fffefa;
+  --care-sand: #f2ede3;
+  --care-line: #e2ddd3;
+  --care-field: #c8c3ba;
+  --care-brass: #a1814d;
+  --care-brass-light: #f2e3c7;
+  --care-sage: #eaf1ec;
+  --care-sage-line: #b8ccc0;
+  --care-teal: #345b4d;
+  --care-slate: #edf1f3;
+  --care-slate-line: #c6d2d7;
+  --care-rose: #f8eeed;
+  --care-rose-line: #dfbfbc;
+  --care-danger: #843b38;
+  --care-shadow: 0 5px 22px #3025190a;
+  --care-dark: linear-gradient(115deg, var(--care-ink), #2a4550);
+}
+
+@media screen {
+  body {
+    color: var(--care-ink);
+    background: var(--care-canvas);
+  }
+
+  .site-header:not(.auth-entry-header) {
+    border-top: 0;
+    border-bottom: 1px solid var(--care-line);
+    background: var(--care-header);
+    box-shadow: none;
+  }
+
+  .site-header:not(.auth-entry-header) :is(.brand, .brand-mark) {
+    color: var(--care-ink);
+  }
+
+  .site-header:not(.auth-entry-header) .brand-mark {
+    border-color: var(--care-ink);
+    background: var(--care-ink);
+    color: var(--care-brass-light);
+  }
+
+  .site-header:not(.auth-entry-header) :is(.brand small, .header-caption, .account-email, .private-badge) {
+    color: var(--care-muted);
+  }
+
+  .site-header:not(.auth-entry-header) .header-divider {
+    background: var(--care-line);
+  }
+
+  .site-header:not(.auth-entry-header) .header-member-kind {
+    border-color: var(--care-line);
+    background: var(--care-sand);
+    color: var(--care-ink);
+  }
+
+  .site-header:not(.auth-entry-header) .secondary[aria-current="page"] {
+    border-color: var(--care-ink);
+    background: var(--care-ink);
+    color: #fff;
+  }
+
+  .site-header:not(.auth-entry-header) .secondary[aria-current="page"]:hover {
+    background: #294b5c;
+  }
+
+  .workspace .intro {
+    min-height: auto;
+    padding: 28px clamp(20px, 4vw, 44px);
+    margin: 22px 0;
+    border: 1px solid var(--care-line);
+    border-radius: 18px;
+    background: var(--care-paper);
+  }
+
+  .workspace .intro h1 {
+    max-width: none;
+    margin: 0;
+    color: var(--care-ink);
+    font-size: clamp(24px, 3.1vw, 39px);
+    line-height: 1.35;
+    word-break: keep-all;
+  }
+
+  .workspace .intro p {
+    max-width: none;
+    margin-top: 10px;
+    color: var(--care-muted);
+    word-break: keep-all;
+  }
+
+  .workspace .dashboard-intro {
+    display: flex;
+    align-items: center;
+    isolation: isolate;
+    min-height: 214px;
+    border-color: transparent;
+    background: var(--care-dark);
+    box-shadow: 0 10px 30px #192b3b19;
+  }
+
+  .dashboard-intro-copy {
+    z-index: 1;
+    width: 63%;
+  }
+
+  .dashboard-intro-copy::before {
+    display: block;
+    width: 32px;
+    height: 2px;
+    margin-bottom: 14px;
+    background: var(--care-brass-light);
+    content: "";
+  }
+
+  .workspace .dashboard-intro h1 {
+    color: #fffaf1;
+    font-family: "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo", Batang, serif;
+    font-weight: 600;
+    letter-spacing: -.05em;
+  }
+
+  .workspace .dashboard-intro p {
+    color: #efe9de;
+  }
+
+  .dashboard-intro-photo {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 43%;
+    pointer-events: none;
+    mask-image: linear-gradient(90deg, transparent, #000 34%);
+  }
+
+  .dashboard-intro-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 14%;
+  }
+
+  .workspace :is(.identity-card, .assessment-heading, .question-card, .comment-card, .mobility-card),
+  .processing-card,
+  #app-dialog {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+    color: var(--care-ink);
+    box-shadow: var(--care-shadow);
+  }
+
+  .workspace :is(.patient-heading, .assessment-person, .chart-patient) {
+    border-color: var(--care-line);
+    border-left: 3px solid var(--care-brass);
+    background: linear-gradient(110deg, var(--care-paper), var(--care-sand));
+  }
+
+  .workspace :is(.patient-heading, .assessment-person, .chart-patient) :is(h1, h1 span, strong) {
+    color: var(--care-ink);
+  }
+
+  .workspace :is(.patient-heading, .assessment-person, .chart-patient) :is(p, p span, div > span:not(.icon)) {
+    color: var(--care-muted);
+  }
+
+  .workspace .patient-heading::after {
+    content: none;
+  }
+
+  .workspace :is(.visit-card > header, .chart-visit-controls, .patient-print-actions, .assessment-workspace-tools > label) {
+    border-color: var(--care-line);
+    background: var(--care-sand);
+    color: var(--care-ink);
+  }
+
+  .workspace :is(.save-bar, .usage-banner) {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+    color: var(--care-ink);
+  }
+
+  .workspace .save-bar {
+    border-color: var(--care-sage-line);
+    background: var(--care-sage);
+  }
+
+  .workspace .save-bar:is(.temporary-mode, :has([data-state="pending"])) {
+    border-color: var(--care-line);
+    background: var(--care-sand);
+  }
+
+  .workspace .save-bar:has([data-state="warning"]) {
+    border-color: var(--care-rose-line);
+    background: var(--care-rose);
+  }
+
+  .workspace .usage-banner {
+    border-left: 3px solid var(--care-brass);
+    box-shadow: var(--care-shadow);
+  }
+
+  .patient-dashboard .dashboard-toolbar .section-title h2,
+  .admin-page-title {
+    color: var(--care-ink);
+    font-size: clamp(21px, 2.2vw, 29px);
+    letter-spacing: -.045em;
+  }
+
+  .workspace :is(.patient-management-card, .patient-management-card > .patient-card) {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+  }
+
+  .workspace .patient-management-card {
+    box-shadow: var(--care-shadow);
+  }
+
+  .workspace .patient-management-card > .patient-card {
+    box-shadow: none;
+  }
+
+  .workspace .patient-management-card > .patient-card:hover {
+    background: #faf7f0;
+  }
+
+  .workspace .patient-avatar {
+    background: var(--care-brass-light);
+    color: var(--care-ink);
+  }
+
+  .workspace .patient-record-link {
+    border-color: var(--care-ink);
+    background: var(--care-ink);
+  }
+
+  .workspace .patient-card:hover .patient-record-link {
+    border-color: #294b5c;
+    background: #294b5c;
+  }
+
+  .workspace .patient-area:not(.active) {
+    border-color: var(--care-sage-line);
+    background: var(--care-sage);
+    color: var(--care-ink);
+  }
+
+  .workspace .patient-area:nth-child(2):not(.active) {
+    border-color: var(--care-line);
+    background: var(--care-sand);
+  }
+
+  .workspace .patient-area:nth-child(3):not(.active) {
+    border-color: var(--care-slate-line);
+    background: var(--care-slate);
+  }
+
+  .workspace .patient-area:not(.active):hover {
+    border-color: var(--care-brass);
+  }
+
+  .workspace :is(.patient-area.active, .platform-tabs .tab.active) {
+    border-color: var(--care-ink);
+    background: var(--care-dark);
+  }
+
+  .workspace :is(.platform-tabs .tab:not(.active), .evaluation-card, .evaluation-entry:nth-child(n) > .evaluation-card) {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+  }
+
+  .workspace :is(.platform-tabs .tab:not(.active), .evaluation-entry:nth-child(n) > .evaluation-card, .evaluation-card):hover {
+    border-color: var(--care-brass);
+    background: #faf7f0;
+  }
+
+  .workspace :is(.tab-icon, .evaluation-icon) {
+    color: var(--care-teal);
+    background: var(--care-sage);
+  }
+
+  .workspace .platform-tabs .tab.active .tab-icon {
+    background: #fff2;
+    color: var(--care-brass-light);
+  }
+
+  .workspace .evaluation-result-link {
+    border-color: var(--care-line);
+    background: var(--care-sand);
+    color: var(--care-ink);
+  }
+
+  .workspace .evaluation-result-link:hover {
+    background: var(--care-brass-light);
+  }
+
+  .workspace :is(.assessment-heading .section-title, [data-panel-tone] > h1, [data-panel-tone] > h2, [data-panel-tone] > .section-title, .question-section .measurement-card > h3, .question-section .comment-card > label) {
+    padding: 0 0 11px;
+    border-bottom: 1px solid var(--care-line);
+    border-radius: 0;
+    background: none;
+    color: var(--care-ink);
+  }
+
+  .workspace :is(.assessment-heading, [data-panel-tone]) .section-title :is(h1, h2, .section-hint),
+  .workspace .question-section .comment-card > label span {
+    color: var(--care-ink);
+  }
+
+  .workspace [data-panel-tone] > .section-title .step {
+    border-color: var(--care-line);
+    background: var(--care-sand);
+    color: var(--care-muted);
+  }
+
+  .workspace :is(.question-card, .question-card:nth-of-type(even)) {
+    border-left-color: var(--care-sage-line);
+  }
+
+  .workspace :is(.instruction, .chart-checks, .memory-checks, .basis-summary, .library-panel, .chart-history, .service-editor, .reference-card, .comparison-review) {
+    border-color: var(--care-line);
+    background: var(--care-sand);
+  }
+
+  .workspace :is(.exercise-entry, .library-exercise, .recommendation) {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+  }
+
+  .workspace :is(.score-card, .chart-section-nav) {
+    border-color: var(--care-ink);
+  }
+
+  .workspace .score-card {
+    background: var(--care-dark);
+    box-shadow: 0 8px 24px #192b3b21;
+  }
+
+  .workspace .chart-section-nav a {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+    color: var(--care-ink);
+  }
+
+  .workspace .chart-section-nav a:hover,
+  .workspace .chart-section-nav a.step-active {
+    border-color: var(--care-brass-light);
+    background: var(--care-brass-light);
+  }
+
+  .workspace .mobile-score {
+    border-color: var(--care-line);
+    background: var(--care-header);
+  }
+
+  .workspace :is(.choice:not(:has(input:checked)), .direct-choice:not(:has(input:checked, input:disabled))) {
+    border-color: var(--care-field);
+  }
+
+  .workspace :is(.choice, .direct-choice):not(.skip-choice):has(input:checked) {
+    border-color: var(--care-teal);
+    background: var(--care-sage);
+    color: var(--care-ink);
+  }
+
+  :is(.workspace, #app-dialog) :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], textarea, select):not(:disabled, [aria-invalid="true"]) {
+    border-color: var(--care-field);
+    background-color: var(--care-paper);
+    color: var(--care-ink);
+  }
+
+  :is(.workspace, #app-dialog, .site-header:not(.auth-entry-header), .result-toolbar) .button.primary:not(:disabled) {
+    border-color: var(--care-ink);
+    background: var(--care-ink);
+    color: #fff;
+  }
+
+  :is(.workspace, #app-dialog, .site-header:not(.auth-entry-header), .result-toolbar) .button.primary:not(:disabled):hover {
+    border-color: #294b5c;
+    background: #294b5c;
+    filter: none;
+  }
+
+  .workspace .score-card .button.result-button:not(:disabled) {
+    border-color: var(--care-brass-light);
+    background: var(--care-brass-light);
+    color: var(--care-ink);
+  }
+
+  .workspace .score-card .button.result-button:not(:disabled):hover {
+    border-color: #fff0d4;
+    background: #fff0d4;
+  }
+
+  :is(.workspace, #app-dialog, .site-header:not(.auth-entry-header), .result-toolbar) .button.secondary:not(.chart-delete, :disabled, [aria-current="page"]) {
+    border-color: var(--care-field);
+    background: var(--care-paper);
+    color: var(--care-ink);
+  }
+
+  :is(.workspace, #app-dialog, .site-header:not(.auth-entry-header), .result-toolbar) .button.secondary:not(.chart-delete, :disabled, [aria-current="page"]):hover {
+    border-color: var(--care-brass);
+    background: var(--care-sand);
+  }
+
+  .workspace :is(.membership-badge, .completion-pill) {
+    border-color: var(--care-sage-line);
+    background: var(--care-sage);
+    color: var(--care-teal);
+  }
+
+  .workspace :is(.empty-state, .loading) {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+    color: var(--care-muted);
+  }
+
+  .workspace :is(.breadcrumbs, .breadcrumbs a, .helper, footer, footer > span:last-child) {
+    color: var(--care-muted);
+  }
+
+  .workspace footer {
+    border-color: var(--care-line);
+  }
+
+  .admin-page-title {
+    margin: 4px 0 14px;
+    font-size: clamp(28px, 3vw, 38px);
+  }
+
+  .admin-workspace :is(.identity-card, #admin-inbox, #admin-push-settings) {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+  }
+
+  .admin-workspace #admin-inbox > h3 {
+    border-left-color: var(--care-brass);
+    color: var(--care-ink);
+  }
+
+  .admin-workspace :is(.admin-account, .admin-record, .inbox-item, .inbox-request),
+  .member-workspace .request-history {
+    border-color: var(--care-line);
+    background: var(--care-paper);
+  }
+
+  .admin-workspace :is(.inbox-item, .inbox-request),
+  .member-workspace .request-history {
+    padding: 14px;
+    margin-block: 8px;
+    border: 1px solid var(--care-line);
+    border-radius: 10px;
+    background: #fbf9f4;
+  }
+
+  .admin-workspace .inbox-item.unread {
+    border-left: 3px solid var(--care-teal);
+    background: var(--care-sage);
+  }
+
+  .admin-workspace :is(#inbox-status, #admin-status, [data-member-login-status]),
+  .workspace .request-status {
+    color: var(--care-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .workspace .request-status {
+    background: var(--care-sand);
+  }
+
+  .admin-workspace :is(.admin-json, .history-text, .admin-record > details) {
+    border-color: var(--care-line);
+    background: var(--care-sand);
+  }
+
+  .admin-workspace .admin-record > details {
+    padding: 0 10px;
+    margin: 4px 0;
+    border: 1px solid var(--care-line);
+    border-radius: 8px;
+  }
+
+  .admin-workspace #retire-member-form .button.secondary:not(:disabled) {
+    border-color: var(--care-rose-line);
+    background: var(--care-rose);
+    color: var(--care-danger);
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .workspace .dashboard-intro {
+    min-height: 178px;
+    margin-top: 16px;
+    padding: 22px 16px;
+  }
+
+  .dashboard-intro-copy {
+    width: 66%;
+  }
+
+  .workspace .dashboard-intro h1 {
+    font-size: clamp(20px, 5.7vw, 30px);
+  }
+
+  .workspace .dashboard-intro p {
+    font-size: 12px;
+    line-height: 1.55;
+  }
+
+  .dashboard-intro-photo {
+    width: 43%;
+    mask-image: linear-gradient(90deg, transparent, #000 30%);
+  }
+
+  .dashboard-intro-photo img {
+    object-position: 52% 34%;
+  }
+}
