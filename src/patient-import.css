@@ -1,0 +1,14 @@
+.patient-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#patient-import-form [data-import-summary] .instruction {
+  margin-block: 12px;
+}
+
+.imported-record-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

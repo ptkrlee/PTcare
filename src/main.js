@@ -50,6 +50,9 @@ import './premium.css';
 import './care-theme.css';
 import './admin-members.css';
 import './auth-entry.css';
+import {openPatientImport,patientSourceNotes} from './patient-import-ui.js';
+import {isSameImportPatient} from './patient-import.js';
+import './patient-import.css';
 import homeVisitPhoto from './assets/ptcare-home-visit.webp';
 
 const keys=assessmentOrder;
@@ -161,8 +164,8 @@ function renderPatients(){
  root.innerHTML=header()+`<main class="workspace patient-dashboard"><section class="intro dashboard-intro" aria-labelledby="dashboard-title">
   <div class="dashboard-intro-copy"><h1 id="dashboard-title">대상자별로, 이어지는 평가 기록.</h1><p>미완료 평가도 자동으로 보존됩니다. 대상자를 선택해 이어서 작성하세요.</p></div>
   <div class="dashboard-intro-photo"><img src="${homeVisitPhoto}" alt="" width="1080" height="1350"></div>
- </section>${savingBar()}<p class="usage-banner">이용권 · 대상자 ${store.documents().length}/${access.patient_limit}명 · 대상자별 최대 ${access.visit_limit}회차 <span>추가 이용권은 관리자에게 요청하세요.</span><a class="button secondary compact" href="#/account">관리자에게 이용권 추가 요청하기</a></p><div class="dashboard-toolbar"><div class="section-title"><h2>대상자 목록</h2></div><button class="button primary" id="new-patient" ${store.loading?'disabled':''}>${icon('plus')} 대상자 등록</button></div><label class="search-label">대상자 검색<input id="patient-search" placeholder="이름 또는 생년월일로 검색" autocomplete="off"></label><div class="patient-list" id="patient-list"></div><p class="helper">공용 기기에서 로그아웃하면 서버 저장이 확인된 기기 임시 사본을 지웁니다. 서버 동기화 전에는 다른 기기에서 최신 입력을 볼 수 없습니다.</p>${footer()}</main>`;
- bindCommon();renderPatientList('');document.querySelector('#new-patient').onclick=showNewPatient;document.querySelector('#patient-search').oninput=event=>renderPatientList(event.target.value);
+ </section>${savingBar()}<p class="usage-banner">이용권 · 대상자 ${store.documents().length}/${access.patient_limit}명 · 대상자별 최대 ${access.visit_limit}회차 <span>추가 이용권은 관리자에게 요청하세요.</span><a class="button secondary compact" href="#/account">관리자에게 이용권 추가 요청하기</a></p><div class="dashboard-toolbar"><div class="section-title"><h2>대상자 목록</h2></div><div class="patient-list-actions"><button type="button" class="button secondary" id="import-patient" ${store.loading?'disabled':''}>기록 가져오기</button><button class="button primary" id="new-patient" ${store.loading?'disabled':''}>${icon('plus')} 대상자 등록</button></div></div><label class="search-label">대상자 검색<input id="patient-search" placeholder="이름 또는 생년월일로 검색" autocomplete="off"></label><div class="patient-list" id="patient-list"></div><p class="helper">공용 기기에서 로그아웃하면 서버 저장이 확인된 기기 임시 사본을 지웁니다. 서버 동기화 전에는 다른 기기에서 최신 입력을 볼 수 없습니다.</p>${footer()}</main>`;
+ bindCommon();renderPatientList('');document.querySelector('#new-patient').onclick=showNewPatient;document.querySelector('#import-patient').onclick=showPatientImport;document.querySelector('#patient-search').oninput=event=>renderPatientList(event.target.value);
 }
 function renderTemporaryLanding(){
  root.innerHTML=header()+`<main class="workspace"><section class="intro"><h1>저장 없이 간편하게 평가하세요.</h1><p>${e(memberLabel(access))} · 평가 후 결과지를 캡처하거나 인쇄할 수 있습니다.</p></section>${savingBar()}<section class="identity-card"><h2>평가 대상자 정보</h2><form id="temporary-patient-form"><div class="dialog-fields"><label>대상자 성명<input name="name" maxlength="40" required autocomplete="off"></label><label>생년월일<input name="birth" type="date" min="1900-01-01" max="${localDate()}" required></label><label>평가일<input name="date" type="date" value="${localDate()}" required></label></div><p>입력한 정보와 응답은 현재 화면에서만 사용합니다. 새로고침·창 닫기·로그아웃 시 사라집니다.</p><button class="button primary">평가 시작하기</button></form></section><a class="button secondary" href="#/account">치료사회원 인증 · 이용권 요청</a>${footer()}</main>`;bindHeader();
@@ -173,6 +176,37 @@ function renderPatientList(query){
  const list=store.documents().filter(p=>!p.archived&&(p.identity.name+' '+p.identity.birth).includes(query));
  document.querySelector('#patient-list').innerHTML=store.loading?'<p class="empty-state">대상자 목록을 불러오고 있습니다…</p>':!list.length?'<p class="empty-state">등록된 대상자가 없습니다. “대상자 등록”으로 첫 평가를 시작하세요.</p>':list.map(p=>`<section class="patient-management-card"><a class="patient-card" href="#/patients/${p.id}" aria-label="${e(p.identity.name)} 평가기록 보기"><span class="patient-avatar">${e(p.identity.name.slice(0,1))}</span><div><strong>${e(p.identity.name)}</strong><p>${e(p.identity.birth)} · ${p.visits.length}회차 기록</p></div><span class="patient-record-link">${icon('records')}<span><span class="patient-record-label">평가기록 보기</span><small>${latestAssessmentDate(p)?'최근 평가 '+e(latestAssessmentDate(p)):'아직 평가기록 없음'}</small></span>${icon('arrow')}</span></a>${patientNavigation(p,{active:''})}</section>`).join('');
 }
+function showPatientImport(){
+ const ownStore=store,hash=location.hash,account=session.user.email;
+ const active=()=>store===ownStore&&ownStore.active&&session?.user.id===ownStore.owner&&location.hash===hash;
+ openPatientImport({account,modal,closeModal,active,onSaved:id=>routeTo('/patients/'+id),save:async(patient,isOpen)=>{
+  const importRecord=async()=>{
+   await refreshAccess();
+   if(!isOpen())return;
+   if(accessError)throw new Error(accessError);
+   const serverRows=await ownStore.backend.list();
+   if(!isOpen())return;
+   ownStore.loadExternal();
+   const existing=serverRows.find(row=>row.id===patient.id);
+   if(existing){
+    if(!isSameImportPatient(existing.document,patient))throw new Error('이 파일의 기록 번호가 이미 사용 중입니다.');
+    if(!ownStore.read(existing.id)?.dirty)ownStore.write({document:existing.document,revision:existing.revision,changeId:existing.last_change_id,dirty:false,conflict:false});
+    return existing.id;
+   }
+   const documents=new Map([...serverRows.map(row=>[row.id,row.document]),...ownStore.documents().map(doc=>[doc.id,doc])]);
+   if([...documents.values()].some(doc=>isSameImportPatient(doc,patient)))throw new Error('같은 이름과 생년월일의 대상자가 이미 있어 가져오기를 멈췄습니다. 기존 기록을 확인해 주세요.');
+   const issue=allocationIssue(access,[...documents.values()]);
+   if(issue)throw new Error(issue);
+   if(patient.visits.length>access.visit_limit)throw new Error(`현재 대상자별 저장 한도는 ${access.visit_limit}회차입니다. 이용권을 확인해 주세요.`);
+   // Reuse the package ID on retry so an uncertain response cannot create another record.
+   const saved=await ownStore.backend.save({document:patient,revision:0,changeId:patient.id});
+   if(!isOpen())return;
+   ownStore.write({document:saved.document,revision:saved.revision,changeId:saved.last_change_id,dirty:false,conflict:false});
+   return saved.id;
+  };
+  return navigator.locks?navigator.locks.request('ptcare-sync:'+ownStore.owner,importRecord):importRecord();
+ }});
+}
 async function showNewPatient(){
  if(!await checkAllocation())return;
  modal(`<form id="patient-form"><div class="section-title"><span class="step">01</span><h2>대상자 등록 · 평가 시작</h2></div><div class="dialog-fields"><label>대상자 성명<input name="name" maxlength="40" required autocomplete="off"></label><label>생년월일<input name="birth" type="date" min="1900-01-01" max="${localDate()}" required></label><label>성별<select name="sex"><option value="">선택 안 함</option><option>남성</option><option>여성</option></select></label><label>첫 평가일<input name="date" type="date" value="${localDate()}" min="1900-01-01" max="2100-12-31" required></label></div><p class="helper">이름이 같아도 서로 다른 대상자로 등록됩니다. 이후 대상자 목록에서 선택해 이어서 작성하세요.</p><p class="dialog-error" role="alert"></p><div class="dialog-actions"><button class="button secondary" type="button" data-close>취소</button><button class="button primary" type="submit">대상자 평가 시작하기</button></div></form>`);
@@ -182,7 +216,7 @@ async function showNewPatient(){
 }
 function renderPatient(){
  const {patient:p}=selected(),history=assessmentHistory(p);
- root.innerHTML=header()+`<main class="workspace"><div class="breadcrumbs"><a href="#/patients">${icon('back')} 대상자 목록</a></div>${savingBar()}<section class="identity-card patient-heading"><div><h1>${e(p.identity.name)}<span>님의 평가 기록</span></h1><p>${e(p.identity.birth)}${p.identity.sex?' · '+e(p.identity.sex):''}</p></div><div class="patient-actions"><button class="button secondary" id="edit-patient">기본 정보 수정</button><button class="button primary" id="new-visit">${icon('plus')} 새 평가 회차</button></div></section>${patientNavigation(p)}${patientPrintActions()}<div class="section-title visit-heading"><span class="step">02</span><h2>회차별 평가</h2><span class="section-hint">미완료 항목도 이어서 작성할 수 있어요</span></div><div class="visits">${history.length?history.map(({visit:v,keys:recordedKeys})=>`<section class="visit-card identity-card" data-history-visit="${v.id}"><header><div><h2>${v.sequence}회차 <span>${e(v.date)}</span></h2><p>회차를 유지하면 다음 방문에도 미완료 항목을 이어서 작성할 수 있습니다.</p></div><div class="visit-action-buttons"><a class="button secondary" href="#/patients/${p.id}/visits/${v.id}/assessments/${recordedKeys[0]}">평가 이어하기 ${icon('arrow')}</a><a class="button primary" href="#/patients/${p.id}/visits/${v.id}/charting">운동 프로그램 · 차팅 ${icon('sheet')}</a></div></header><div class="evaluation-grid">${recordedKeys.map(key=>{const a=getAssessment(key,v.forms[key]?.mobility);const s=progress(a,formFor(v,key));return `<article class="evaluation-entry"><a class="evaluation-card" href="#/patients/${p.id}/visits/${v.id}/assessments/${key}"><span class="evaluation-icon">${icon(typeIcon(key))}</span><span class="evaluation-code">${e(displaySubtitle(a))}</span><strong>${e(displayName(a))}</strong>${completionMarkup(s)}<span>${a.max===null?(s.measured?`${s.measured}개 측정 기록`:s.closed?'치료사 종료 · 부분 기록':'작성 중 · 입력 기록'):s.answered?`${s.closed?'치료사 종료':s.complete?'완료':'작성 중'} · ${s.total}/${a.max}점`:s.closed?'치료사 종료 · 미평가 포함':'작성 중 · 입력 기록'} ${icon('arrow')}</span></a><div class="evaluation-card-actions"><a class="evaluation-result-link" href="#/patients/${p.id}/visits/${v.id}/assessments/${key}/result" aria-label="${v.sequence}회차 ${e(displayName(a))} 결과지 보기">${icon('sheet')} 결과지 보기</a><button type="button" class="delete-assessment" data-delete-assessment="${key}" data-delete-visit="${v.id}" aria-label="${v.sequence}회차 ${e(displayName(a))} 평가 삭제">${icon('trash')} 평가 삭제</button></div></article>`;}).join('')}</div></section>`).join(''):'<p class="empty-state" data-empty-assessment-history>아직 입력한 평가기록이 없습니다. 위의 ‘평가하기’에서 평가를 시작해 주세요. 운동기록은 ‘운동기록지’에서 확인할 수 있습니다.</p>'}</div>${footer()}</main>`;
+ root.innerHTML=header()+`<main class="workspace"><div class="breadcrumbs"><a href="#/patients">${icon('back')} 대상자 목록</a></div>${savingBar()}<section class="identity-card patient-heading"><div><h1>${e(p.identity.name)}<span>님의 평가 기록</span></h1><p>${e(p.identity.birth)}${p.identity.sex?' · '+e(p.identity.sex):''}</p></div><div class="patient-actions"><button class="button secondary" id="edit-patient">기본 정보 수정</button><button class="button primary" id="new-visit">${icon('plus')} 새 평가 회차</button></div></section>${patientNavigation(p)}${patientPrintActions()}${patientSourceNotes(p)}<div class="section-title visit-heading"><span class="step">02</span><h2>회차별 평가</h2><span class="section-hint">미완료 항목도 이어서 작성할 수 있어요</span></div><div class="visits">${history.length?history.map(({visit:v,keys:recordedKeys})=>`<section class="visit-card identity-card" data-history-visit="${v.id}"><header><div><h2>${v.sequence}회차 <span>${e(v.date)}</span></h2><p>회차를 유지하면 다음 방문에도 미완료 항목을 이어서 작성할 수 있습니다.</p></div><div class="visit-action-buttons"><a class="button secondary" href="#/patients/${p.id}/visits/${v.id}/assessments/${recordedKeys[0]}">평가 이어하기 ${icon('arrow')}</a><a class="button primary" href="#/patients/${p.id}/visits/${v.id}/charting">운동 프로그램 · 차팅 ${icon('sheet')}</a></div></header><div class="evaluation-grid">${recordedKeys.map(key=>{const a=getAssessment(key,v.forms[key]?.mobility);const s=progress(a,formFor(v,key));return `<article class="evaluation-entry"><a class="evaluation-card" href="#/patients/${p.id}/visits/${v.id}/assessments/${key}"><span class="evaluation-icon">${icon(typeIcon(key))}</span><span class="evaluation-code">${e(displaySubtitle(a))}</span><strong>${e(displayName(a))}</strong>${completionMarkup(s)}<span>${a.max===null?(s.measured?`${s.measured}개 측정 기록`:s.closed?'치료사 종료 · 부분 기록':'작성 중 · 입력 기록'):s.answered?`${s.closed?'치료사 종료':s.complete?'완료':'작성 중'} · ${s.total}/${a.max}점`:s.closed?'치료사 종료 · 미평가 포함':'작성 중 · 입력 기록'} ${icon('arrow')}</span></a><div class="evaluation-card-actions"><a class="evaluation-result-link" href="#/patients/${p.id}/visits/${v.id}/assessments/${key}/result" aria-label="${v.sequence}회차 ${e(displayName(a))} 결과지 보기">${icon('sheet')} 결과지 보기</a><button type="button" class="delete-assessment" data-delete-assessment="${key}" data-delete-visit="${v.id}" aria-label="${v.sequence}회차 ${e(displayName(a))} 평가 삭제">${icon('trash')} 평가 삭제</button></div></article>`;}).join('')}</div></section>`).join(''):'<p class="empty-state" data-empty-assessment-history>아직 입력한 평가기록이 없습니다. 위의 ‘평가하기’에서 평가를 시작해 주세요. 운동기록은 ‘운동기록지’에서 확인할 수 있습니다.</p>'}</div>${footer()}</main>`;
  bindCommon();document.querySelector('#new-visit').onclick=()=>showNewVisit(p.id);
  document.querySelectorAll('[data-delete-assessment]').forEach(button=>button.onclick=()=>{
   const ownStore=store,patientId=p.id,visitId=button.dataset.deleteVisit,key=button.dataset.deleteAssessment,initialHash=location.hash;
