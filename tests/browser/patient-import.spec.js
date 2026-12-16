@@ -65,3 +65,33 @@ test('rejects a different account and checks visit allowance before any record i
  await expect(page.getByRole('status').filter({hasText:'현재 대상자별 저장 한도는 1회차'})).toBeVisible();
  expect(cloud.rows.size).toBe(0);
 });
+
+test('shows server confirmation after import and resync even with no space for the device copy',async({page,context})=>{
+ await page.setViewportSize({width:390,height:844});
+ await context.addInitScript(()=>{
+  const set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(String(key).startsWith('ptcare-records-v1:'))throw new DOMException('Device storage is full','QuotaExceededError');
+   return set.call(this,key,value);
+  };
+ });
+ const cloud=mockCloud();await cloud.attach(context);await login(page,account);
+ const input=packageFor();
+ await selectImport(page,input);
+ await page.getByRole('button',{name:'이 계정에 등록'}).click();
+ await expect(page.getByText('서버 저장 완료',{exact:true})).toBeVisible();
+ await page.locator('.evaluation-card').filter({hasText:'BBS'}).click();
+ cloud.setOffline(true);
+ await page.locator('#form-note').fill('연결 복구 후 저장하는 평가 메모');
+ await expect(page.getByText('기기 임시 저장 실패 · 서버 저장 확인 필요')).toBeVisible();
+ await expect(page.getByText('서버에 아직 저장되지 않은 변경 내용이 있습니다.',{exact:false})).toBeVisible();
+ expect(cloud.rows.get(input.id).document.visits[0].forms.bbs.note).not.toBe('연결 복구 후 저장하는 평가 메모');
+ cloud.setOffline(false);
+ await page.getByRole('button',{name:'다시 동기화'}).click();
+ await expect(page.getByText('서버 저장 완료',{exact:true})).toBeVisible();
+ await expect(page.getByText('기기 임시 저장 실패',{exact:false})).toHaveCount(0);
+ expect(cloud.rows.get(input.id).document.visits[0].forms.bbs.note).toBe('연결 복구 후 저장하는 평가 메모');
+ await page.reload();
+ await expect(page.locator('#form-note')).toHaveValue('연결 복구 후 저장하는 평가 메모');
+ await expect(page.getByText('서버 저장 완료',{exact:true})).toBeVisible();
+});
