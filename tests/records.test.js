@@ -22,7 +22,7 @@ test('edits arriving while a save is in flight remain dirty and are sent afterwa
 });
 test('conflicting devices preserve local edits and create a separate recoverable copy',async()=>{
  const b=backend(),a=await setup('a',new MemoryStorage(),b);const p=newPatient({name:'홍길동'},'2026-10-22');a.store.create(p);await a.store.sync();const device2=await setup('a',new MemoryStorage(),b);
- a.store.update(p.id,d=>d.visits[0].note='기기1');await a.store.sync();device2.store.update(p.id,d=>d.visits[0].note='기기2');await device2.store.sync();assert.equal(device2.store.read(p.id).conflict,true);assert.equal(device2.store.read(p.id).document.visits[0].note,'기기2');assert.equal(b.rows.get(p.id).document.visits[0].note,'기기1');const copied=await device2.store.conflictCopy(p.id);assert.notEqual(copied,p.id);assert.equal(b.rows.get(copied).document.visits[0].note,'기기2');assert.equal(device2.store.read(p.id).document.visits[0].note,'기기1');a.store.stop();device2.store.stop();
+ a.store.update(p.id,d=>d.visits[0].note='기기1');await a.store.sync();device2.store.update(p.id,d=>d.visits[0].note='기기2');await device2.store.sync();assert.equal(device2.store.read(p.id).conflict,true);assert.equal(device2.store.read(p.id).document.visits[0].note,'기기2');assert.equal(b.rows.get(p.id).document.visits[0].note,'기기1');const copied=await device2.store.conflictCopy(p.id);assert.notEqual(copied,p.id);assert.equal(b.rows.get(copied).document.visits[0].note,'기기2');assert.equal(device2.store.read(p.id).document.visits[0].note,'기기1');const reopened=new RecordStore('a',b,device2.storage);assert.equal(reopened.read(p.id).dirty,false);assert.equal(reopened.read(p.id).document.visits[0].note,'기기1');reopened.stop();a.store.stop();device2.store.stop();
 });
 test('quota failure reports risk rather than claiming the edit was saved to device',async()=>{
  const {store,b}=await setup();store.storage.setItem=()=>{throw Error('quota');};b.setOffline(true);const p=newPatient({name:'A'},'2026-10-22');store.create(p);assert.equal(store.cacheError,true);assert.equal(store.read(p.id).document.identity.name,'A');await store.sync();assert.equal(store.cacheError,true);store.stop();
@@ -32,4 +32,66 @@ test('a successful cache write for another patient cannot hide an earlier failed
  const {store,storage,b}=await setup();const a=newPatient({name:'A'},'2026-10-22'),c=newPatient({name:'C'},'2026-10-22');store.create(a);store.create(c);b.setOffline(true);const set=storage.setItem.bind(storage);storage.setItem=(key,value)=>{if(key===store.key(a.id))throw Error('selective quota');set(key,value);};
  store.update(a.id,d=>d.identity.name='A 최신');store.update(c.id,d=>d.identity.name='C 최신');assert.equal(store.cacheError,true);
  store.update(a.id,d=>d.visits[0].note='추가');assert.equal(store.read(a.id).document.identity.name,'A 최신');assert.equal(store.cacheError,true);store.stop();
+});
+
+test('a full cache evicts confirmed copies for a draft without evicting pending work or other accounts',async()=>{
+ const {store,storage}=await setup();
+ const archivedOnDevice=newPatient({name:'A'},'2026-10-22');
+ const edited=newPatient({name:'B'},'2026-10-22');
+ const pending=newPatient({name:'C'},'2026-10-22');
+ store.create(archivedOnDevice);store.create(edited);await store.sync();
+ store.create(pending);
+ const otherKey='ptcare-records-v1:other:record';
+ storage.setItem(otherKey,storage.getItem(store.key(archivedOnDevice.id)));
+ const size=()=>[...storage.data.values()].reduce((total,value)=>total+value.length,0);
+ const quota=size()+50;
+ const original=storage.setItem.bind(storage);
+ storage.setItem=(key,value)=>{
+  if(size()-(storage.getItem(key)?.length||0)+value.length>quota)throw new DOMException('full','QuotaExceededError');
+  original(key,value);
+ };
+ store.update(edited.id,doc=>{doc.visits[0].note='x'.repeat(300);});
+ assert.equal(store.cacheError,false);
+ assert.equal(storage.getItem(store.key(archivedOnDevice.id)),null);
+ assert.equal(store.read(archivedOnDevice.id).document.identity.name,'A');
+ assert.equal(JSON.parse(storage.getItem(store.key(edited.id))).document.visits[0].note.length,300);
+ assert.equal(JSON.parse(storage.getItem(store.key(pending.id))).dirty,true);
+ assert.ok(storage.getItem(otherKey));
+ store.stop();
+});
+
+test('server confirmation clears a draft warning when the saved copy still cannot fit',async()=>{
+ const {store,storage,b}=await setup();
+ const p=newPatient({name:'A'},'2026-10-22');store.create(p);await store.sync();
+ storage.setItem=()=>{throw new DOMException('full','QuotaExceededError');};
+ store.update(p.id,doc=>{doc.visits[0].note='서버로 보낼 변경';});
+ assert.equal(store.cacheError,true);
+ await store.sync();
+ assert.equal(store.cacheError,false);
+ assert.equal(store.error,'');
+ assert.equal(store.dirty().length,0);
+ assert.equal(b.rows.get(p.id).document.visits[0].note,'서버로 보낼 변경');
+ await store.refresh();
+ assert.equal(store.cacheError,false);
+ store.stop();
+});
+
+test('a rejected clean cache write does not leave the acknowledged draft queued on reload',async()=>{
+ const {store,storage,b}=await setup();
+ const p=newPatient({name:'A'},'2026-10-22');store.create(p);
+ const original=storage.setItem.bind(storage);
+ storage.setItem=(key,value)=>{
+  if(!JSON.parse(value).dirty)throw new DOMException('full','QuotaExceededError');
+  original(key,value);
+ };
+ await store.sync();
+ assert.equal(storage.getItem(store.key(p.id)),null);
+ assert.equal(store.cacheError,false);
+ store.stop();
+ const next=new RecordStore('owner-a',b,storage);
+ await next.refresh();
+ assert.equal(next.read(p.id).document.identity.name,'A');
+ assert.equal(next.dirty().length,0);
+ assert.equal(next.cacheError,false);
+ next.stop();
 });

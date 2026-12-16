@@ -361,8 +361,18 @@ function renderResult(){
  button.onclick=()=>printWhenReady(root,button,drawings);
 }
 function updateSaveStatus(){
- if(!store||store.temporary)return;const dirty=store.dirty();const node=document.querySelector('[data-save-status]');if(node){node.textContent=store.cacheError?'기기 임시 저장 실패 · 서버 저장 확인 필요':dirty.some(r=>r.conflict)?'저장 충돌 · 기기 기록 보존됨':store.loading?'서버 기록 불러오는 중…':dirty.length?`기기 임시 저장됨 · 서버 ${store.running?'동기화 중':'저장 대기'} (${dirty.length}명)`:store.error?'서버 연결 확인 필요':'서버 저장 완료';node.dataset.state=store.cacheError||store.error||dirty.some(r=>r.conflict)?'warning':dirty.length?'pending':'saved';}
- const issues=document.querySelector('[data-sync-issues]');if(issues){issues.innerHTML=`${store.error?`<p role="alert">${e(store.error)}</p>`:''}${dirty.filter(r=>r.conflict).map(r=>`<div><span>${e(r.document.identity.name)}: 서버 원본과 기기 기록을 모두 보존할 수 있습니다.</span> <button class="button secondary compact" data-conflict="${r.document.id}">기기 복구본 따로 만들기</button></div>`).join('')}`;issues.querySelectorAll('[data-conflict]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{const id=await store.conflictCopy(button.dataset.conflict);if(id)routeTo('/patients/'+id);}catch{store.error='복구본은 기기에 보존했습니다. 연결을 확인하고 다시 동기화하세요.';updateSaveStatus();}});}
+ if(!store||store.temporary)return;
+ const dirty=store.dirty(),conflicts=dirty.filter(r=>r.conflict);
+ const node=document.querySelector('[data-save-status]');
+ if(node){
+  node.textContent=store.cacheError?'기기 임시 저장 실패 · 서버 저장 확인 필요':conflicts.length?'저장 충돌 · 기기 기록 보존됨':store.loading?'서버 기록 불러오는 중…':dirty.length?`기기 임시 저장됨 · 서버 ${store.running?'동기화 중':'저장 대기'} (${dirty.length}명)`:store.error?'서버 연결 확인 필요':'서버 저장 완료';
+  node.dataset.state=store.cacheError||store.error||conflicts.length?'warning':dirty.length?'pending':'saved';
+ }
+ const issues=document.querySelector('[data-sync-issues]');
+ if(issues){
+  issues.innerHTML=`${store.cacheError?'<p role="alert">서버에 아직 저장되지 않은 변경 내용이 있습니다. 서버 저장이 완료될 때까지 페이지를 닫지 마세요.</p>':''}${store.error?`<p role="alert">${e(store.error)}</p>`:''}${conflicts.map(r=>`<div><span>${e(r.document.identity.name)}: 서버 원본과 현재 편집 내용을 모두 보존할 수 있습니다.</span> <button class="button secondary compact" data-conflict="${r.document.id}">복구본 따로 만들기</button></div>`).join('')}`;
+  issues.querySelectorAll('[data-conflict]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{const id=await store.conflictCopy(button.dataset.conflict);if(id)routeTo('/patients/'+id);}catch{store.error='복구본의 서버 저장을 확인하지 못했습니다. 연결을 확인하고 다시 동기화하세요.';updateSaveStatus();}});
+ }
 }
 function bindHeader(){document.querySelector('#logout')?.addEventListener('click',async()=>{
  await store?.sync();if(store?.dirty().length){modal('<h2>아직 서버에 저장되지 않은 기록이 있습니다.</h2><p class="helper">입력 손실을 막기 위해 로그아웃을 보류했습니다. 연결을 확인하거나 충돌을 복구한 뒤 “서버 저장 완료”를 확인해 주세요.</p><div class="dialog-actions"><button class="button primary" data-close>확인</button></div>');return;}
