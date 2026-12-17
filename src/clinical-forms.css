@@ -11,3 +11,8 @@
 .result-sheet,.result-sheet th,.result-sheet td,.result-table th,.result-table td{text-align:left}
 .result-sheet .result-score{justify-content:flex-start;gap:24px}
 .result-score>div:last-child{text-align:left}
+
+.measurement-fields.grip-trials {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
