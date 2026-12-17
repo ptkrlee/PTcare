@@ -2,6 +2,29 @@ import {test,expect} from '@playwright/test';
 import {mockCloud,login,patient} from './mock-cloud.js';
 const field=(p,id,value)=>p.locator('#'+id).getByRole('radio',{name:value,exact:true}).check();
 const saved=p=>expect(p.locator('[data-save-status]')).toHaveText('서버 저장 완료');
+test('grip trials pair the patient’s right hand with their left hand on every screen width',async({page,context})=>{
+ const cloud=mockCloud();await cloud.attach(context);await login(page);await patient(page);
+ await page.locator('[data-tab=grip]').click();
+ const trials=[1,2,3];
+ const rendered=await page.locator('.grip-trials input[type=number]').evaluateAll(inputs=>inputs.map(input=>input.id));
+ expect(rendered).toEqual(trials.flatMap(trial=>[`grip-right-${trial}`,`grip-left-${trial}`]));
+ for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});
+  for(const trial of trials){
+   const right=await page.locator(`#grip-right-${trial}`).boundingBox();
+   const left=await page.locator(`#grip-left-${trial}`).boundingBox();
+   expect(right.x).toBeLessThan(left.x);
+   expect(Math.abs(right.y-left.y)).toBeLessThan(2);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await page.locator('#grip-right-1').fill('13.7');
+ await page.locator('#grip-left-1').fill('9.4');
+ await saved(page);await page.reload();
+ await expect(page.locator('#grip-right-1')).toHaveValue('13.7');
+ await expect(page.locator('#grip-left-1')).toHaveValue('9.4');
+});
+
 test('Lim criteria link only current-visit measurements, distinguish BIA/DXA boundaries and preserve the integrated summary on print and reload',async({page,context})=>{
  const cloud=mockCloud();await cloud.attach(context);await login(page);await patient(page);await page.locator('[data-tab=grip]').click();await field(page,'grip-sex','여성');await field(page,'grip-protocol','보정된 악력계 · 좌우 각 2–3회 최대 힘으로 측정 확인');for(const side of ['right','left'])for(const n of [1,2,3])await page.locator(`#grip-${side}-${n}`).fill('17');
  await page.locator('[data-tab=sts]').click();await page.locator('#sts-five-time').fill('12');await field(page,'sts-five-arms','팔 사용 없이 시행');await field(page,'sts-five-endpoint','5회째 선 순간 (stand-stop)');await field(page,'sts-five-match','종료 방식과 적용 기준의 일치 확인');await expect(page.locator('[data-computed]')).toContainText('12초 · ≥12초: 기준 해당');
