@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {login,mockCloud} from './mock-cloud.js';
+import {newForm,newPatient} from '../../src/records.js';
 
 const account='therapist@example.test';
 function packageFor(id=crypto.randomUUID()){
@@ -94,4 +95,37 @@ test('shows server confirmation after import and resync even with no space for t
  await page.reload();
  await expect(page.locator('#form-note')).toHaveValue('연결 복구 후 저장하는 평가 메모');
  await expect(page.getByText('서버 저장 완료',{exact:true})).toBeVisible();
+});
+
+test('restores imported ROM angles to an existing assessment and preserves existing grades and measurements',async({page,context})=>{
+ const cloud=mockCloud();await cloud.attach(context);
+ const {user_id:owner}=[...cloud.access.values()].find(profile=>profile.email===account);
+ const document=newPatient({name:'측정 예시',birth:'1950-06-12'},'2026-09-01');
+ document.sourceNotes=[{title:'예시 초기평가지',text:'좌우 측정 내역'}];
+ const visit=document.visits[0];
+ const moves=['shoulder flex.','shoulder ext.','shoulder abd.','shoulder add.','shoulder Ext.Rot','shoulder Int.Rot.','elbow flex.','elbow ext.','wrist flex.','wrist ext.','hip flex.','hip ext.','hip abd.','hip add.','knee flex.','knee ext.','ankle dorsi.','ankle plantar.'];
+ const note='초기평가지의 실제 측정 각도\n측정 방식과 Full/Limited는 원문에 기재되지 않았습니다.\n\n'+moves.map((move,index)=>`${move} · 우 ${index}° · 좌 ${index+10}°`).join('\n');
+ const mmt={...newForm(),fields:{'mmt-regions':['shoulder'],'mmt-shoulder-flex-right':'3+ (F+)'}};
+ visit.forms={rom:{...newForm(),fields:{'rom-shoulder-flex-left-degrees':95},note},mmt};
+ cloud.rows.set(document.id,{id:document.id,owner_id:owner,document,revision:1,last_change_id:crypto.randomUUID()});
+ await login(page,account);
+ await expect(page.getByText('서버 저장 완료',{exact:true})).toBeVisible();
+ const path=`/patients/${document.id}/visits/${visit.id}/assessments/rom`;
+ await page.goto('/#'+path);
+ await expect(page.locator('#rom-shoulder-flex-right-degrees')).toHaveValue('0');
+ await expect(page.locator('#rom-shoulder-flex-left-degrees')).toHaveValue('95');
+ await expect(page.locator('#rom-shoulder-flex-right input:checked')).toHaveCount(0);
+ await expect(page.locator('#rom-mode input:checked')).toHaveCount(0);
+ await expect(page.locator('.score-card [data-total]')).toHaveText('36');
+ await expect(page.getByText('서버 저장 완료',{exact:true})).toBeVisible();
+ const saved=cloud.rows.get(document.id);
+ expect(saved.revision).toBe(2);
+ expect(saved.document.visits[0].forms.mmt).toEqual(mmt);
+ expect(saved.document.visits[0].forms.rom.note).toBe(note);
+ await page.locator('.score-card .result-button').click();
+ await expect(page.locator('.clinical-result-table tbody tr').first().locator('[data-patient-side=right]')).toHaveText('0°');
+ await expect(page.locator('.clinical-result-table tbody tr').first().locator('[data-patient-side=left]')).toHaveText('95°');
+ await page.reload();
+ await expect(page.getByText('서버 저장 완료',{exact:true})).toBeVisible();
+ expect(cloud.rows.get(document.id).revision).toBe(2);
 });

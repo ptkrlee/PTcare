@@ -29,7 +29,8 @@ import {syncServicePlan} from './service-plan.js';
 import {renderServicePlan} from './service-plan-ui.js';
 import {patientNavigation,patientPrintActions,visitSelect,visitLabel} from './patient-navigation.js';
 import {installActionFeedback,withBusy} from './busy.js';
-import {renderClinical} from './musculoskeletal.js';
+import {renderClinical,romAngleVisible} from './musculoskeletal.js';
+import {restoreImportedRomRecords} from './imported-rom.js';
 import {printWhenReady} from './one-page.js';
 import {renderSarcopeniaFields} from './sarcopenia-ui.js';
 import {renderReportImport,bindReportImport} from './report-import-ui.js';
@@ -345,7 +346,7 @@ function updateScore(){
  if(a.basic){const night=document.querySelector('[data-night-pain]');if(night)night.hidden=!(f.fields['basic-pain-patterns']||[]).includes('야간 통증');const warning=document.querySelector('[data-basic-safety]'),risks=basicSafety(f.fields);if(warning){warning.hidden=!risks.length;warning.textContent=risks.length?'안전선별 추가 확인 필요: '+risks.join(' · ')+'. 운동 진행 전 담당 전문가가 상태를 확인하세요.':'';}}
  if(a.sgds)document.querySelector('[data-score-detail]').textContent=sgdsInterpretation(s);
  if(a.reference){const recallTime=document.getElementById(route.assessment+'-recall-time');if(recallTime&&recallTime!==document.activeElement)recallTime.value=f.fields[route.assessment+'-recall-time']||'';const performed=f.fields[route.assessment+'-recall-status']==='실시함';for(let i=0;i<5;i++){const nodes=document.querySelectorAll(`[data-field="${route.assessment}-cue-${i}"]`);nodes.forEach(node=>node.disabled=!performed||f.fields[route.assessment+'-cue-'+i]==='skipped');}}
- document.querySelectorAll('[data-rom-angle]').forEach(node=>node.hidden=f.fields[node.dataset.romAngle]!=='Limited');
+ document.querySelectorAll('[data-rom-angle]').forEach(node=>node.hidden=!romAngleVisible(f.fields,node.dataset.romAngle));
  document.querySelectorAll('.star-choices').forEach(node=>{const score=s.answers[node.dataset.starQuestion];node.querySelectorAll('.star-choice').forEach(label=>label.classList.toggle('star-filled',Number(label.dataset.starValue)<=score));const caption=node.parentElement.querySelector('[data-star-caption]');if(caption)caption.textContent=typeof score==='number'?'선택한 별점: '+ '★'.repeat(score):score==='skipped'?'미평가':'별을 눌러 선택해 주세요';});
  const badge=document.querySelector(`[data-completion="${route.assessment}"]`);if(badge){const markup=completionMarkup(s);if(badge.innerHTML!==markup)badge.innerHTML=markup;}
  document.querySelectorAll('[data-time-help]').forEach(node=>{const id=node.dataset.timeHelp,c=criterionState(id,f.fields),input=document.getElementById(id);input.required=timeRequired(id,f.fields);node.textContent=c.active&&!c.valid?c.reason:input.required?'실제 시간 필수 · 구간 미정 또는 직접 시간 채점':c.active&&c.valid?'선택 기준으로 채점 · 실제 시간 선택 입력 (측정 초를 임의 생성하지 않습니다.)':'실제 측정한 시간을 입력하세요.';input.setAttribute('aria-invalid',String(c.active&&!c.valid));});
@@ -383,13 +384,17 @@ function bindCommon(){bindHeader();updateSaveStatus();if(store?.temporary){
  document.querySelectorAll('.sidebar-note').forEach(node=>node.textContent='결과지를 캡처하거나 인쇄하세요. 새로고침하면 평가 내용이 사라집니다.');
  document.querySelectorAll('.source-note p').forEach(node=>node.textContent='선택한 응답으로 점수를 계산합니다. 평가 내용은 기기와 서버에 저장하지 않습니다.');
  const note=document.querySelector('#form-note')?.closest('.comment-card')?.querySelector('label span');if(note)note.textContent='선택 입력 · 저장 안 함';
- }document.querySelector('#sync-now')?.addEventListener('click',async event=>{event.target.disabled=true;await store.sync();await Promise.all([store.refresh(),refreshAccess()]);render();});}
+ }document.querySelector('#sync-now')?.addEventListener('click',async event=>{event.target.disabled=true;const own=store;await own.sync();await Promise.all([refreshRecords(own),refreshAccess()]);if(store===own)render();});}
 function modal(content){closeModal();const dialog=document.createElement('dialog');dialog.id='app-dialog';dialog.innerHTML=`<div class="dialog-content">${content}</div>`;document.body.append(dialog);dialog.querySelectorAll('[data-close]').forEach(button=>button.onclick=closeModal);dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();}
 function closeModal(){const dialog=document.querySelector('#app-dialog');if(dialog){dialog.close();dialog.remove();}}
+async function refreshRecords(own){
+ await own.refresh();
+ if(store===own&&own.active&&!own.temporary&&!own.error)restoreImportedRomRecords(own);
+}
 function selectStore(){
  if(!session)return;const temporary=!canStoreRecords(access);if(store&&store.owner===session.user.id&&!!store.temporary===temporary)return;
  store?.stop();const own=temporary?new TemporaryStore(session.user.id):new RecordStore(session.user.id,new CloudBackend(supabase));store=own;own.onChange(updateSaveStatus);
- if(!temporary)withBusy(()=>own.refresh()).then(()=>{if(store===own&&own.active){render();own.sync();}});
+ if(!temporary)withBusy(()=>refreshRecords(own)).then(()=>{if(store===own&&own.active){render();own.sync();}});
 }
 async function activate(next){
  if(store&&next&&store.owner===next.user.id){session=next;if(passwordRecovery)render();return;}

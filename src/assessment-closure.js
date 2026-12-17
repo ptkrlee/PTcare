@@ -1,5 +1,5 @@
 import {measurementValueValid} from './extra-assessments.js';
-import {selectedClinicalRows} from './musculoskeletal.js';
+import {romAngleVisible,selectedClinicalRows} from './musculoskeletal.js';
 import {bbsTimeValid,criterionState} from './timed-criteria.js';
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 // Change detection only, not a signature or an authorization mechanism. Avoid duplicating drawing vectors.
@@ -25,7 +25,7 @@ export function closureReminder(a,f,s){
  if(a.basic){required=['basic-falls','basic-neuro','basic-vitals','basic-pain-impact','basic-before-pain','basic-pain-current','basic-pain-rest','basic-pain-activity'];if((fields['basic-pain-patterns']||[]).includes('야간 통증'))required.push('basic-pain-night');const symptoms=fields['basic-symptoms'];if(!Array.isArray(symptoms)||!symptoms.length||(symptoms.includes('없음')&&symptoms.length>1))missing.push(label('basic-symptoms'));const confirmations=fields['basic-confirmations']||[];for(const option of a.fields.find(field=>field.id==='basic-confirmations').options)if(!confirmations.includes(option))missing.push('평가 전 확인 · '+option);}
  if(a.musculoskeletal){const rows=selectedClinicalRows(a,f);if(!rows.length)missing.push('검사할 부위 선택');required=rows.flatMap(row=>row.sides.map(side=>row.id+'-'+side));}
  for(const id of required)if(!valid(id))missing.push(label(id));
- for(const field of a.fields||[]){const value=fields[field.id];if(field.type!=='number'||value==null||value===''||value==='skipped')continue;if(a.basic&&field.id==='basic-pain-night'&&!(fields['basic-pain-patterns']||[]).includes('야간 통증'))continue;if(a.clinicalKey==='rom'&&field.id.endsWith('-degrees')&&fields[field.id.slice(0,-8)]!=='Limited')continue;if(!valid(field.id))missing.push(field.label+' · 입력값 확인');}
+ for(const field of a.fields||[]){const value=fields[field.id];if(field.type!=='number'||value==null||value===''||value==='skipped')continue;if(a.basic&&field.id==='basic-pain-night'&&!(fields['basic-pain-patterns']||[]).includes('야간 통증'))continue;if(a.clinicalKey==='rom'&&field.id.endsWith('-degrees')&&!romAngleVisible(fields,field.id.slice(0,-8)))continue;if(!valid(field.id))missing.push(field.label+' · 입력값 확인');}
  return [...new Set(missing.length?missing:['평가 시행 조건 또는 필수 측정값 확인'])];
 }
 // Link each reminder to its actual input; labels remain the same in the confirmation and print records.
