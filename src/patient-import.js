@@ -3,6 +3,7 @@ import {measurementValueValid} from './extra-assessments.js';
 import {newForm,newPatient,newVisit} from './records.js';
 import {newChart,noteSource} from './charting/engine.js';
 import {safePhoto,serviceDefaults} from './charting/service-record.js';
+import {restoredImportedRomFields} from './imported-rom.js';
 
 export const patientImportMaxBytes=3700000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,7 +40,9 @@ function importedForm(key,input){
    (spec.type!=='number'||['number','string'].includes(typeof value)),`${assessment.title} 측정값을 확인해 주세요.`);
   return [id,value];
  }));
- return {...newForm(),mobility,answers,fields,note:string(input.note,'평가 메모'),comment:string(input.comment,'건의사항')};
+ const form={...newForm(),mobility,answers,fields,note:string(input.note,'평가 메모'),comment:string(input.comment,'건의사항')};
+ if(key==='rom')form.fields=restoredImportedRomFields(form)??fields;
+ return form;
 }
 
 function importedPhoto(photo){
