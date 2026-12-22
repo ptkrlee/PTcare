@@ -1,0 +1,100 @@
+import {test,expect} from '@playwright/test';
+import {newPatient,newVisit,newForm} from '../../src/records.js';
+import {login,mockCloud} from './mock-cloud.js';
+
+async function setup(page,context){
+ const cloud=mockCloud(),doc=newPatient({name:'회차 테스트',birth:'1960-01-01'},'2026-10-01');
+ const first=doc.visits[0],second=newVisit('2026-10-02',2);
+ first.forms.bbs={...newForm(),answers:{'bbs-0':4}};
+ first.chart={serviceDate:first.date,subjective:'운동 내용 보존'};
+ second.chart={serviceDate:'2026-10-03',subjective:'별도 서비스 날짜'};
+ doc.visits.push(second);
+ const {user_id:owner_id}=[...cloud.access.values()][0];
+ cloud.access.get(owner_id).visit_limit=2;
+ cloud.rows.set(doc.id,{id:doc.id,owner_id,document:doc,revision:1});
+ await cloud.attach(context);
+ await page.addInitScript(()=>window.print=()=>{});
+ await login(page);
+ await page.locator('.patient-card').click();
+ await expect(page.locator('.visit-card')).toHaveCount(1);
+ return {first,second,record:()=>cloud.rows.get(doc.id).document};
+}
+const saved=page=>expect(page.locator('[data-save-status]')).toHaveText('서버 저장 완료');
+const dialog=page=>page.locator('#edit-visit-form');
+const submit=page=>dialog(page).locator('[type=submit]').click();
+
+test('edit a paired visit at quota from the history and the assessment, then reload and print',async({page,context})=>{
+ const {first,second,record}=await setup(page,context);
+ for(const width of [320,390,900,1280]){
+  await page.setViewportSize({width,height:850});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await page.locator('.visit-card [data-edit-visit]').click();
+ await dialog(page).locator('[name=sequence]').fill('4');
+ await dialog(page).locator('[name=date]').fill('2026-10-12');
+ await expect(dialog(page).locator('[name=linked]')).toBeChecked();
+ await submit(page);
+ await expect(page.locator('.visit-card h2')).toHaveText('4회차 2026-10-12');
+ await saved(page);
+ expect(record().visits.map(v=>v.id)).toEqual([second.id,first.id]);
+ expect(record().visits[0]).toEqual(second);
+ await page.locator('.evaluation-card').click();
+ await expect(page.locator('input[name="bbs-0"][value="4"]')).toBeChecked();
+ await page.setViewportSize({width:320,height:850});
+ await page.locator('.assessment-actions [data-edit-visit]').click();
+ await dialog(page).locator('[name=date]').fill('2026-10-13');
+ expect(await dialog(page).evaluate(form=>form.scrollWidth<=form.clientWidth)).toBe(true);
+ await submit(page);
+ await expect(page.locator('#assessment-visit-select option:checked')).toHaveText('4회차 · 2026-10-13');
+ await saved(page);
+ expect(record().visits[1].forms).toEqual(first.forms);
+ await page.reload();
+ await expect(page.locator('input[name="bbs-0"][value="4"]')).toBeChecked();
+ await page.locator('[data-patient-area=charting]').click();
+ await expect(page.locator('#chart-visit-select')).toHaveValue(first.id);
+ await expect(page.locator('[data-chart-field=serviceDate]')).toHaveValue('2026-10-13');
+ await expect(page.locator('[data-chart-field=subjective]')).toHaveValue(first.chart.subjective);
+ await page.locator('#print-chart-service').click();
+ await expect(page.locator('.result-person')).toContainText('2026-10-13 · 4회차');
+});
+
+test('exercise-only visit keeps an independent service date and requires consent for a swap',async({page,context})=>{
+ const {first,second,record}=await setup(page,context);
+ await page.setViewportSize({width:390,height:850});
+ await page.locator('[data-patient-area=charting]').click();
+ await page.locator('[data-edit-visit]').click();
+ const form=dialog(page);
+ await expect(form.locator('[name=linked]')).not.toBeChecked();
+ await form.locator('[name=sequence]').fill('1');
+ await form.locator('[name=date]').fill('2026-09-15');
+ await submit(page);
+ await expect(form.getByRole('alert')).toContainText('이미 있는 회차');
+ await expect(form.locator('[data-swap-row]')).toContainText('2026-10-01');
+ await form.locator('[name=swap]').check();
+ await form.locator('[name=sequence]').fill('3');
+ await form.locator('[name=sequence]').fill('1');
+ await expect(form.locator('[name=swap]')).not.toBeChecked();
+ await form.locator('[name=swap]').check();
+ await submit(page);
+ await expect(page.locator('#chart-visit-select option:checked')).toHaveText('1회차 · 2026-09-15');
+ await expect(page.locator('[data-chart-field=serviceDate]')).toHaveValue('2026-10-03');
+ await saved(page);
+ expect(record().visits.map(v=>v.id)).toEqual([second.id,first.id]);
+ expect(record().visits[1].date).toBe(first.date);
+ expect(record().visits[1].forms).toEqual(first.forms);
+ await page.locator('[data-edit-visit]').click();
+ await form.locator('[name=serviceDate]').fill('2026-09-16');
+ await submit(page);
+ await saved(page);
+ await page.reload();
+ await expect(page.locator('[data-chart-field=serviceDate]')).toHaveValue('2026-09-16');
+ await expect(page.locator('[data-chart-field=subjective]')).toHaveValue(second.chart.subjective);
+ await page.locator('[data-edit-visit]').click();
+ await form.locator('[name=linked]').check();
+ await expect(form.locator('[type=submit]')).toBeEnabled();
+ await form.locator('[name=sequence]').fill('0');
+ await submit(page);
+ await expect(form).toBeVisible();
+ await form.locator('[data-close]').click();
+ expect(record().visits[0].sequence).toBe(1);
+});

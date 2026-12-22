@@ -122,7 +122,7 @@ export function chartIssues(chart){
  for(const row of [...chart.plan,...chart.performed]){const ex=exerciseById(row.exerciseId);if(!ex){issues.push('확인할 수 없는 운동 항목입니다.');continue;}if(row.status==='notdone')continue;for(const error of doseErrors(row))issues.push(`${ex.title}: ${error}`);}
  return [...new Set(issues)];
 }
-function validDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T00:00:00Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
+export function validDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T00:00:00Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
 export function buildProgressNote(patient,visit,chart){
  const issues=chartIssues(chart);if(issues.length)return {text:'',issues};
  const clean=value=>String(value??'').trim();
