@@ -84,7 +84,7 @@ export async function renderAdmin({root,header,footer,bindHeader,active,getAcces
      panel.querySelector('.admin-chart-sheet').replaceChildren();
      if(panel.open)panel.dispatchEvent(new Event('toggle'));
     }
-   });
+   },args=>supabase.rpc('admin_masan_access',args).abortSignal(AbortSignal.timeout(10000)));
   }
   host.firstElementChild.focus({preventScroll:true});
   host.scrollIntoView({block:'start'});
