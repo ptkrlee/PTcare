@@ -73,6 +73,9 @@ test('therapist grant switches exercise candidates, draft, single and batch PDF 
  await page.reload();
  await expect(page.locator('[data-masan=answer]')).toHaveValue('실제로 안내한 답변');
  await page.locator('#print-chart-service').click();
+ await page.getByLabel('기본 양식',{exact:true}).check();
+ await expect(page.locator('.service-print-table')).toHaveCount(1);
+ await page.getByLabel('마산의료원 양식',{exact:true}).check();
  const sheet=page.locator('.masan-sheet');
  await expect(sheet.locator('tr')).toHaveCount(15);
  for(const word of ['7회','기록한 반응','안전한 이동','운동 전 NRS 0/10','다음 방문 시 확인','실제로 안내한 답변','담당 치료사','2 회기'])await expect(sheet).toContainText(word);
@@ -82,6 +85,10 @@ test('therapist grant switches exercise candidates, draft, single and batch PDF 
  await page.locator('[data-batch-all]').check();
  await page.locator('#batch-print-form [type=submit]').click();
  await expect(page.locator('.masan-sheet')).toHaveCount(2);
+ await page.getByLabel('기본 양식',{exact:true}).check();
+ await expect(page.locator('.service-print-table')).toHaveCount(2);
+ await page.getByLabel('마산의료원 양식',{exact:true}).check();
+ await expect(page.locator('.masan-sheet')).toHaveCount(2);
  const pdf=info.outputPath('masan.pdf');
  await page.pdf({path:pdf,format:'A4',preferCSSPageSize:true});
  expect(execFileSync('pdfinfo',[pdf],{encoding:'utf8'})).toMatch(/Pages:\s+2\b/);
@@ -90,6 +97,7 @@ test('therapist grant switches exercise candidates, draft, single and batch PDF 
  await page.reload();
  await expect(page.locator('.service-print-table')).toHaveCount(2);
  await expect(page.locator('.masan-sheet')).toHaveCount(0);
+ await expect(page.locator(".print-format-choice")).toHaveCount(0);
  expect(patient().visits[1].chart.serviceRecord.masan.answer).toBe('실제로 안내한 답변');
 });
 

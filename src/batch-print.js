@@ -1,3 +1,4 @@
+import {printFormatPicker} from './masan-access.js';
 import {getAssessment,summarize} from './data.js';
 import {formFor} from './records.js';
 import {recordedAssessmentKeys} from './assessment-history.js';
@@ -81,7 +82,8 @@ export function openBatchPrintPicker({patient,kind,visitId,modal,active,openPrev
  showOptions();
 }
 
-export function renderBatchPrint({root,patient,batch,modal,masan=false}){
+export function renderBatchPrint({root,patient,batch,modal,masan=false},useMasan=masan){
+ const choose=masan&&batch.kind==='exercise';
  const patientHash='#/patients/'+patient.id;
  const returnHash=typeof batch.returnHash==='string'&&
   (batch.returnHash===patientHash||batch.returnHash.startsWith(patientHash+'/'))?batch.returnHash:patientHash;
@@ -94,7 +96,7 @@ export function renderBatchPrint({root,patient,batch,modal,masan=false}){
  const selected=new Set(batch.ids);
  const sheets=choicesFor(patient,batch.kind).flatMap(({visit,items})=>items.flatMap(item=>{
   if(!selected.has(item.id))return [];
-  if(batch.kind==='exercise')return visit.chart?[{markup:chartPrintSheet(patient,visit,'print-service',masan)}]:[];
+  if(batch.kind==='exercise')return visit.chart?[{markup:chartPrintSheet(patient,visit,'print-service',choose&&useMasan)}]:[];
   const form=formFor(visit,item.key);
   const assessment=getAssessment(item.key,form.mobility);
   const summary=workflowProgress(assessment,form,summarize(assessment,form.answers,form.fields));
@@ -107,11 +109,13 @@ export function renderBatchPrint({root,patient,batch,modal,masan=false}){
    <span>${captions[batch.kind]} · ${sheets.length}개</span>
    <button class="button primary" id="batch-print-now" type="button" data-inline-action ${sheets.length?'':'disabled'}>${icon('print')} 인쇄 / PDF 저장</button>
   </div>
+  ${choose?printFormatPicker(useMasan):''}
   ${sheets.length?'<p class="capture-note">인쇄 창에서 프린터 또는 PDF로 저장을 선택하세요.</p>':'<p class="empty-state">선택한 기록을 찾을 수 없습니다.</p>'}
   ${sheets.map(sheet=>`<div class="batch-print-item">${sheet.markup}</div>`).join('')}
  </main>`;
  const items=[...root.querySelectorAll('.batch-print-item')];
  const drawings=sheets.flatMap(({assessment,form},index)=>assessment?bindAssessmentPrintSheet(items[index],assessment,form,modal):[]);
+ if(choose)root.querySelector('.print-format-choice').onchange=event=>renderBatchPrint({root,patient,batch,modal,masan},event.target.value==='masan');
  const button=root.querySelector('#batch-print-now');
  button.onclick=()=>printWhenReady(root,button,drawings);
 }
