@@ -10,8 +10,11 @@ for i in $(seq 1 30); do
  sleep 1
 done
 docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 < tests/database/bootstrap.sql
+docker exec "$container" psql -U postgres -v ON_ERROR_STOP=1 -c "alter table auth.users add column raw_app_meta_data jsonb, add column updated_at timestamptz;"
 docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 < supabase/schema.sql
 docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 < supabase/admin-member-login-status.sql
+docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 < supabase/masan-access.sql
+docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 < tests/database/masan.sql
 docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 < tests/database/security.sql
 docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 < tests/database/access.sql
 # Two devices race for the final patient slot. The account lock serializes allocations.

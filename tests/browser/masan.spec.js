@@ -197,3 +197,33 @@ test('member detail still exposes the format when clinical records cannot be loa
  await expect(page.locator('#admin-detail #masan-access input')).toBeChecked();
  await expect(page.locator('#admin-detail #masan-access input')).toBeEnabled();
 });
+
+test('database permission RPC works when Vercel admin credentials are unavailable',async({page,context})=>{
+ const {target}=await setup(page,context);
+ let granted=false,calls=0;
+ await page.route('**/api/masan-access',route=>{calls++;return route.abort();});
+ await page.route('**/rpc/admin_masan_access',route=>{
+  const {p_user_id,p_enabled,p_expected}=route.request().postDataJSON();
+  expect(p_user_id).toBe(target.user_id);
+  if(p_enabled!==null){expect(p_expected).toBe(granted);granted=p_enabled;}
+  return route.fulfill({json:{enabled:granted}});
+ });
+ await login(page,'admin@example.test');
+ await page.getByRole('link',{name:'관리자',exact:true}).click();
+ await page.locator(`[data-admin-masan="${target.user_id}"]`).click();
+ await page.locator('#masan-access input').check();
+ await page.locator('#masan-access button').click();
+ await expect(page.locator('#masan-access')).toContainText('저장 완료');
+ expect(granted).toBe(true);
+ expect(calls).toBe(0);
+});
+
+test('admin sees setup guidance when both database and service credentials are missing',async({page,context})=>{
+ const {target}=await setup(page,context);
+ await page.route('**/api/masan-access',route=>route.fulfill({status:503,json:{code:'server-key'}}));
+ await login(page,'admin@example.test');
+ await page.getByRole('link',{name:'관리자',exact:true}).click();
+ await page.locator(`[data-admin-masan="${target.user_id}"]`).click();
+ await expect(page.getByRole('button',{name:'설정 SQL 복사'})).toBeEnabled();
+ await expect(page.locator('#masan-access input')).toBeDisabled();
+});
