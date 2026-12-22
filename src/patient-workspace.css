@@ -86,3 +86,20 @@
 }
 .evaluation-result-link:hover,.evaluation-result-link:focus-visible {background:#dbe9f2}
 .evaluation-result-link .icon {width:16px;height:16px}
+
+.visit-action-buttons {flex-shrink:0}
+.visit-action-buttons [data-edit-visit] {min-height:45px}
+@media screen and (max-width:850px) {
+ .assessment-person>.assessment-actions {align-items:stretch}
+}
+#edit-visit-form h2 {margin-top:0}
+#edit-visit-form .visit-check {display:flex;align-items:flex-start;gap:9px;line-height:1.6;cursor:pointer}
+#edit-visit-form .visit-check input {flex:none;width:18px;height:18px;min-height:0;margin:2px 0 0;accent-color:#19374a}
+#edit-visit-form [data-swap-row] label {background:#f7f0e3;padding:12px;border-radius:8px}
+#edit-visit-form .dialog-error {color:#902649;font-weight:700}
+#edit-visit-form input {min-width:0;box-sizing:border-box}
+#edit-visit-form button:disabled {opacity:.5;cursor:default}
+@media screen and (max-width:600px) {
+ .chart-visit-controls>[data-edit-visit] {flex:auto}
+ #edit-visit-form .dialog-fields input {font-size:16px}
+}

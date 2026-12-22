@@ -14,6 +14,10 @@ export function patientNavigation(patient,{visitId,assessmentKey='basic',active=
  return `<nav class="patient-navigation" aria-label="대상자 관리 분야">${links.map(([key,symbol,label,path])=>`<a class="patient-area ${active===key?'active':''}" data-patient-area="${key}" href="#${path}" aria-current="${active===key?'page':'false'}">${icon(symbol)}<span>${e(label)}</span></a>`).join('')}</nav>`;
 }
 
+export function editVisitButton(visit){
+ return `<button type="button" class="button secondary compact" data-edit-visit="${e(visit.id)}" aria-label="${e(visit.sequence)}회차 · 날짜 수정">회차 · 날짜 수정</button>`;
+}
+
 export function visitSelect(patient,visitId,id,{assessedOnly=false}={}){
  const visits=orderedVisits(patient).reverse().filter(visit=>!assessedOnly||recordedAssessmentKeys(visit).length);
  const current=patient.visits.find(visit=>visit.id===visitId);
