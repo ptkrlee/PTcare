@@ -1,0 +1,37 @@
+.masan-access-controls,.masan-head {display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#masan-access {border-top:1px solid #dbd4c8;margin-top:22px;padding-top:12px}
+#masan-access h3 {margin:6px 0}
+#masan-access .chart-checkbox {margin:0}
+#masan-access [role=status] {font-size:13px}
+.masan-head h3 {margin:0}
+.masan-head span,.masan-badge {font-size:12px;font-weight:600;padding:5px 9px;color:#215044;background:#e1eee7;border-radius:6px}
+.masan-editor {border:1px solid #c8d7cf;background:#f6faf7;border-radius:12px;padding:18px;margin:18px 0}
+.masan-editor .chart-field {min-width:0;overflow-wrap:anywhere}
+.masan-editor select {max-width:100%;min-width:0;text-overflow:ellipsis}
+.masan-editor .masan-auto,.masan-preview div {background:white;white-space:pre-wrap;line-height:1.75;overflow-wrap:anywhere;padding:12px;border-radius:6px;border-left:3px solid #7c998c;font-size:14px;color:#233d4b}
+.masan-task {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;border-bottom:1px solid #dedcd3}
+.masan-preview summary,.masan-more summary {cursor:pointer;color:#18344c;font-size:14px;font-weight:700;padding:14px 0}
+.masan-more {margin-top:12px;grid-column:1/-1}
+.masan-more .recommendation {margin-bottom:12px}
+.masan-more small {display:block;margin:8px 0}
+.masan-sheet.masan-sheet {background:white;color:#141a20;font-size:13px;line-height:1.47}
+.masan-sheet.masan-sheet h1 {text-align:center;letter-spacing:.15em;font-size:23px;font-weight:800;color:#121b20;margin:0 0 14px}
+.masan-sheet table {border-collapse:collapse;table-layout:fixed;width:100%;border:1.5px solid #151c23}
+.masan-sheet table :is(th,td) {border:1px solid #505861;text-align:center;vertical-align:middle;padding:5px 6px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:inherit;line-height:1.5;color:#141a20}
+.masan-sheet table th {font-weight:700;background:#edf1f3;word-break:keep-all}
+.masan-sheet table td.ms-prose {text-align:left}
+.masan-sheet td img,.masan-sheet .ms-blank {height:45mm;width:100%;object-fit:contain;display:block}
+.masan-sheet footer {text-align:right;font-size:11px;margin-top:8px;color:#455360}
+@media screen and (max-width:760px){
+ .masan-task {grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0 8px}
+ .masan-task>label:last-child {grid-column:1/-1;margin-top:0}
+ .masan-editor {padding:12px}
+ .masan-sheet.masan-sheet {font-size:11px;padding:8px}
+ .masan-sheet table :is(th,td) {padding:4px 2px}
+ .masan-sheet td img,.masan-sheet .ms-blank {height:100px}
+}
+@media print{
+ .masan-sheet.masan-sheet {font-size:10pt;margin:0;padding:0;border:0;box-shadow:none}
+ .masan-sheet table :is(th,td) {font-size:10pt;padding:1.3mm;line-height:1.42;print-color-adjust:exact}
+ .masan-sheet.masan-sheet h1 {font-size:17pt}
+}

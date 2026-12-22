@@ -1,3 +1,4 @@
+import {masanExercises} from './masan-exercises.js';
 import {reviewedExperience,feedbackChoices,matchedCaseFocus} from './case-learning.js';
 import {basicSafety} from '../basic-assessment.js';
 import {latestAssessments} from '../service-plan.js';
@@ -22,7 +23,10 @@ const required={
 const specificLevels={'04-01':1,'04-02':1,'04-03':1,'08-01':2,'08-02':2,'08-03':2,'08-09':3,'08-10':5};
 const sidedExercises=new Set(['01-01','01-02','01-03','01-04','01-07','01-08','01-10','02-01','02-02','02-03','02-08','03-03','03-05','03-06','03-07','03-09','05-02','05-06','05-07','06-01','06-04','06-05','06-06','06-07','06-08','06-09','06-10']);
 export const exercises=[...library,...scenarioExercises,...approvedExercises].map(item=>({...item,scenario:scenarioMethods[item.id],manualOnly:item.manualOnly??scenarioExercises.some(ex=>ex.id===item.id),bilateral:item.bilateral??sidedExercises.has(item.id),minLevel:item.minLevel??specificLevels[item.id]??baseLevel[item.category],goals:[...groupGoals[item.category],...(/팔|어깨|견갑|컵|세면/.test(item.title)?['상지 움직임']:[])],required:[...((['01','02'].includes(item.category))?['bed']:['03','04'].includes(item.category)?['chair']:[]),...(required[item.id]||[]),...(item.required||[])],prone:['02-07','02-08'].includes(item.id)}));
-const byId=new Map(exercises.map(ex=>[ex.id,ex]));
+const combined=[...exercises,...masanExercises];
+export const catalogFor=masan=>masan?combined:exercises;
+export const equipmentFor=masan=>masan?[...equipment,['pillow','베개'],['gymball','짐볼']]:equipment;
+const byId=new Map(combined.map(ex=>[ex.id,ex]));
 export const exerciseById=id=>byId.get(id);
 export function newChart(serviceDate=''){
  return {version:2,serviceDate,therapist:'',startTime:'',duration:'',subjective:'',beforePain:'',afterPain:'',response:'',homework:'',nextVisitDate:'',nextVisitTime:'',nextPlan:'',noExerciseReason:'',context:{capability:'',goals:[],equipment:[],safety:'',precautions:'',instruction:'',proneAllowed:false,assessmentVisitId:'',useReviewedHistory:true,caseFocus:[]},plan:[],performed:[],draft:'',draftSource:'',generatedAt:null,reviewed:null,history:[]};
@@ -44,7 +48,7 @@ const deficitGoals={
  'bbs-0':['일어서기'],'bbs-1':['서기 균형'],'bbs-2':['앉은 균형'],'bbs-3':['일어서기'],'bbs-4':['일상생활'],'bbs-7':['서기 균형'],'bbs-10':['보행'],'bbs-11':['보행'],'bbs-13':['서기 균형'],
  'mbi-0':['일상생활'],'mbi-2':['상지 움직임'],'mbi-3':['일상생활'],'mbi-4':['일어서기'],'mbi-5':['일상생활'],'mbi-8':['보행'],'mbi-9':['일상생활'],
 };
-export function recommend(patient,visit,chart){
+export function recommend(patient,visit,chart,{masan=false,supervised=false}={}){
  const c=chart.context||{},basis=assessmentBasis(patient,c.assessmentVisitId||visit.id);
  const latestBasic=latestAssessments(patient).find(x=>x.key==='basic');if(latestBasic&&basicSafety(latestBasic.f.fields).length)return {items:[],basis,blocked:'기초평가 안전선별에 추가 확인할 내용이 있습니다. 현재 상태를 확인한 뒤 추천을 검토하세요.'};
  const level=capabilities.findIndex(([key])=>key===c.capability);
@@ -53,23 +57,28 @@ export function recommend(patient,visit,chart){
  if(level<0)return {items:[],basis,blocked:'치료사가 직접 확인한 현재 가능한 자세·이동 수준을 선택해 주세요.'};
  const signals=basis.flatMap(b=>b.items.filter(item=>item.score<item.max&&deficitGoals[item.id]).map(item=>({goals:deficitGoals[item.id],reason:`${b.title} · ${item.title}: ${item.score}/${item.max}점 (${item.label})`}))); 
  const experience=reviewedExperience(patient,visit,{enabled:c.useReviewedHistory!==false});
- const candidates=exercises.filter(ex=>!ex.manualOnly&&experience.byExercise.get(ex.id)?.feedback!=='avoid'&&ex.minLevel<=level&&ex.required.every(item=>(c.equipment||[]).includes(item))&&(!ex.prone||c.proneAllowed));
+ const candidates=catalogFor(masan).filter(ex=>(!ex.manualOnly||ex.masan&&supervised)&&experience.byExercise.get(ex.id)?.feedback!=='avoid'&&ex.minLevel<=level&&ex.required.every(item=>(c.equipment||[]).includes(item))&&(!ex.prone||c.proneAllowed));
  const ranked=candidates.map(ex=>{
   const matched=(c.goals||[]).filter(goal=>ex.goals.includes(goal));
   const relevant=signals.filter(signal=>signal.goals.some(goal=>ex.goals.includes(goal)));
   const reasons=[...matched.map(goal=>`치료사가 선택한 목표: ${goal}`),...relevant.slice(0,2).map(signal=>signal.reason)];
   const focus=matchedCaseFocus(ex.id,c.caseFocus||[]);if(focus.length)reasons.push('치료사가 선택한 현재 중점과 사례 패턴: '+focus.join(', '));
   const learned=experience.byExercise.get(ex.id);if(learned)reasons.push(`같은 대상자 ${learned.sequence}회차 검토 피드백: ${learned.feedback==='suitable'?'적합': '조정 필요'}`);
-  const score=matched.length*10+Math.min(relevant.length,3)*3+ex.minLevel+Math.min(focus.length,2)*4+(learned?.feedback==='suitable'?3:learned?.feedback==='adjust'?-2:0);
+  if(ex.masan)reasons.push(ex.manualOnly?'치료사 밀착 보호 및 개별 확인 필요':ex.purpose);
+  const score=(ex.masan&&matched.length?2:0)+matched.length*10+Math.min(relevant.length,3)*3+ex.minLevel+Math.min(focus.length,2)*4+(learned?.feedback==='suitable'?3:learned?.feedback==='adjust'?-2:0);
   return {...ex,rank:score,reasons:reasons.length?reasons:[`치료사가 확인한 가능 수준: ${capabilities[level][1]}`]};
  }).sort((a,b)=>b.rank-a.rank||a.id.localeCompare(b.id));
  // Keep variety rather than recommending three variants of a single movement category.
  const selected=[],perGroup=new Map();for(const ex of ranked){if((perGroup.get(ex.category)||0)>=2)continue;selected.push(ex);perGroup.set(ex.category,(perGroup.get(ex.category)||0)+1);if(selected.length===3)break;}
- return {items:selected,basis,experience:{reviewCount:experience.reviewCount,feedbackCount:experience.feedbackCount,excluded:[...experience.byExercise].filter(([,x])=>x.feedback==='avoid').length,enabled:c.useReviewedHistory!==false},blocked:selected.length?'':'가능 자세에 맞는 도구를 확인해 주세요. 치료사가 목록에서 운동을 직접 선택할 수도 있습니다.'};
+ const additional=masan?ranked.filter(ex=>ex.masan&&!selected.includes(ex)):[];
+ return {items:selected,additional,basis,experience:{reviewCount:experience.reviewCount,feedbackCount:experience.feedbackCount,excluded:[...experience.byExercise].filter(([,x])=>x.feedback==='avoid').length,enabled:c.useReviewedHistory!==false},blocked:selected.length?'':'가능 자세에 맞는 도구를 확인해 주세요. 치료사가 목록에서 운동을 직접 선택할 수도 있습니다.'};
 }
 export const defaultDose=Object.freeze({sets:'3',reps:'10',seconds:'3',minutes:''});
 export const sides=[['total','전체 횟수'],['both','좌우 각각'],['left','왼쪽'],['right','오른쪽']];
-export function newPlanItem(exerciseId,reasons=[]){return {id:crypto.randomUUID(),exerciseId,reasons,...defaultDose,side:exerciseById(exerciseId)?.bilateral?'both':'total',assistance:'',method:exerciseById(exerciseId)?.approval?exerciseById(exerciseId).method:'',cue:exerciseById(exerciseId)?.approval?exerciseById(exerciseId).cue:'',memo:''};}
+export function newPlanItem(exerciseId,reasons=[]){
+ const ex=exerciseById(exerciseId);
+ if(ex?.masan)return {id:crypto.randomUUID(),exerciseId,reasons,sets:'',reps:'',seconds:'',minutes:'',side:ex.bilateral?'both':'total',assistance:'',method:ex.method,cue:ex.cue,memo:''};
+ return {id:crypto.randomUUID(),exerciseId,reasons,...defaultDose,side:exerciseById(exerciseId)?.bilateral?'both':'total',assistance:'',method:exerciseById(exerciseId)?.approval?exerciseById(exerciseId).method:'',cue:exerciseById(exerciseId)?.approval?exerciseById(exerciseId).cue:'',memo:''};}
 export function newPerformedItem(exerciseId){return {...newPlanItem(exerciseId),method:'',cue:'',sets:'',reps:'',seconds:'',minutes:'',status:'done',reaction:'',stopReason:'',compensation:'',adjustment:'',feedback:''};}
 export const doseFields=[['sets','세트','세트',100],['reps','반복','회',1000],['seconds','유지 시간','초',3600],['minutes','시간','분',240]];
 export function doseErrors(item){return doseFields.flatMap(([key,label,,max])=>{const value=item[key];if(value===''||value==null)return [];const n=Number(value);return Number.isFinite(n)&&n>0&&n<=max&&(key==='minutes'||key==='seconds'||Number.isInteger(n))?[]:[`${label} 입력을 확인해 주세요.`];});}
@@ -135,7 +144,7 @@ export function buildProgressNote(patient,visit,chart){
  const importedPending=key=>pendingBasic&&chart.basicImport.fields?.includes(key);
  const ability=capabilities.find(([key])=>key===c.capability)?.[1];
  if(chart.basicImport)lines.push(`기본 정보 참고: ${chart.basicImport.sourceSequence}회차 (${chart.basicImport.sourceDate})${pendingBasic?' · 가져온 기본 정보는 이번 방문 재확인 전':''}`);
- section('시작 전 상태',[clean(chart.subjective),chart.beforePain!==''&&chart.beforePain!=null?`시작 전 통증: ${chart.beforePain}/10`:'',clean(c.precautions)?`주의·제한사항: ${clean(c.precautions)}`:'',ability?(importedPending('capability')?'이전 기록의 가능 수준 (재확인 전): ':'')+ability:'',c.goals.length?`목표: ${c.goals.join(', ')}`:'',c.equipment.length?`${importedPending('equipment')?'이전 기록의 도구 (재확인 전)':'확인한 도구'}: ${equipment.filter(([key])=>c.equipment.includes(key)).map(([,label])=>label).join(', ')}`:'',c.safety==='cleared'?'치료사가 현재 운동 제한 및 새로운 이상 증상이 없음을 확인함.':c.safety==='concern'?'증상 또는 제한이 있어 확인 필요.':'',c.proneAllowed?'엎드린 자세 운동 가능함을 확인함.':'',clean(c.instruction)]);
+ section('시작 전 상태',[clean(chart.subjective),chart.beforePain!==''&&chart.beforePain!=null?`시작 전 통증: ${chart.beforePain}/10`:'',clean(c.precautions)?`주의·제한사항: ${clean(c.precautions)}`:'',ability?(importedPending('capability')?'이전 기록의 가능 수준 (재확인 전): ':'')+ability:'',c.goals.length?`목표: ${c.goals.join(', ')}`:'',c.equipment.length?`${importedPending('equipment')?'이전 기록의 도구 (재확인 전)':'확인한 도구'}: ${equipmentFor(true).filter(([key])=>c.equipment.includes(key)).map(([,label])=>label).join(', ')}`:'',c.safety==='cleared'?'치료사가 현재 운동 제한 및 새로운 이상 증상이 없음을 확인함.':c.safety==='concern'?'증상 또는 제한이 있어 확인 필요.':'',c.proneAllowed?'엎드린 자세 운동 가능함을 확인함.':'',clean(c.instruction)]);
  const basis=assessmentBasis(patient,c.assessmentVisitId||visit.id);
  section('참고 평가',basis.flatMap(b=>`${b.sequence}회차 (${b.date}) · ${b.title}: ${b.max===null?b.measures.map(m=>`${m.title} ${Array.isArray(m.value)?m.value.join(', '):m.value}${m.unit}`).join(' / '):[b.answered?`${b.complete?'총점':'미완료 부분 점수'} ${b.total}/${b.max}점 · ${b.answered}항목 평가`:'',b.skipped?`미평가 ${b.skipped}항목`:''].filter(Boolean).join(' · ')}`+(b.computed?.length?'\n'+b.computed.filter(row=>!['미측정','계산 전'].includes(row.value)&&!row.value.startsWith('점수 미확정')&&!/입력하세요|선택해 주세요|조건을 확인하면/.test(row.value)).map(row=>`${row.label}: ${row.value}`).join('\n'):'')));
  const plans=chart.plan.filter(row=>!chart.performed.some(actual=>actual.exerciseId===row.exerciseId));

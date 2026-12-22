@@ -27,7 +27,7 @@ function reviewHistory(visit){
  }).join('')}</section>`;
 }
 
-export function mountAdminExerciseRecords(root,rows){
+export function mountAdminExerciseRecords(root,rows,formats={}){
  for(const section of root.querySelectorAll('.admin-exercise-records')){
   const {document:patient}=rows[Number(section.dataset.chartPatient)];
   const visit=patient.visits[Number(section.dataset.chartVisit)];
@@ -38,7 +38,7 @@ export function mountAdminExerciseRecords(root,rows){
     if(content.hasChildNodes())return;
     const kind=panel.dataset.chartSheet;
     try{
-     content.innerHTML=chartPrintSheet(patient,visit,kind)+(kind==='print-note'?reviewHistory(visit):'');
+     content.innerHTML=chartPrintSheet(patient,visit,kind,formats.masan)+(kind==='print-note'?reviewHistory(visit):'');
     }catch{
      content.textContent='이 회차의 기록지를 표시하지 못했습니다.';
     }

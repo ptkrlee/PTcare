@@ -1,3 +1,4 @@
+import {readMasan,canUseMasan} from './masan-access.js';
 import {openBatchPrintPicker,renderBatchPrint} from './batch-print.js';
 import './batch-print.css';
 import './spinal-result.css';
@@ -96,7 +97,7 @@ function render(){
     renderMissing('인쇄할 기록을 다시 선택해 주세요.');return;
    }
    if(store.temporary&&batch.kind==='exercise'){renderMissing('평가 전용 회원은 운동기록지를 이용할 수 없습니다.');return;}
-   renderBatchPrint({root,patient,batch,modal});return;
+   renderBatchPrint({root,patient,batch,modal,masan:canUseMasan(access)});return;
   }
   if(route.plan){renderPlan();return;}
   if(route.charting&&visit){renderChart();return;}
@@ -108,7 +109,9 @@ function render(){
 }
 async function refreshAccess(){
  const user=session?.user.id;if(!user)return;
- try{const value=await fetchAccess();if(session?.user.id!==user)return;access=value;accessError='';try{sessionStorage.setItem('ptcare-access:'+user,JSON.stringify(value));}catch{}}
+ try{const value=await fetchAccess();
+ const masan=canStoreRecords(value)&&await readMasan(supabase.auth,session?.access_token,user);
+ if(session?.user.id!==user)return;access={...value,masan};accessError='';try{sessionStorage.setItem('ptcare-access:'+user,JSON.stringify(value));}catch{}}
  catch{if(session?.user.id!==user)return;accessError='이용 권한을 서버에서 확인하지 못했습니다. 연결 또는 데이터베이스 설정을 확인해 주세요.';}
 }
 function renderAccessGate(){root.innerHTML=header()+`<main class="workspace"><section class="identity-card auth-card"><h1>${accessError?'이용 권한 확인 필요':'치료사 승인 대기'}</h1><p>${e(accessError||'관리자 승인 후 무료로 대상자 1명, 대상자별 최대 8회차의 평가와 기록을 이용할 수 있습니다.')}</p><p>회차 안에서는 여러 평가와 경과기록을 이어서 작성할 수 있습니다. 추가 대상자와 회차는 관리자가 이용권으로 부여합니다.</p><button class="button primary" id="refresh-access">승인 상태 다시 확인</button></section>${footer()}</main>`;bindHeader();document.querySelector('#refresh-access').onclick=async event=>{event.target.disabled=true;await refreshAccess();render();};}
@@ -500,7 +503,7 @@ function renderChart(){
  const printPath=`/patients/${patientId}/visits/${visitId}/charting/print-service`;
  const autoPrint=requestedChartPrint===printPath&&route.chartPrint==='print-service';
  requestedChartPrint='';
- const options={root,header,footer,savingBar,bindCommon,modal,closeModal,autoPrint,printService:()=>{requestedChartPrint=printPath;routeTo(printPath);},visitLimit:access.visit_limit,deleteChart:()=>confirmChartDelete(patientId,visitId),addVisit:()=>showNewVisit(patientId,{charting:true}),ownerId:session.user.id,chartPath:`/patients/${patientId}/visits/${visitId}/charting`,
+ const options={root,header,footer,savingBar,bindCommon,modal,closeModal,masan:canUseMasan(access),autoPrint,printService:()=>{requestedChartPrint=printPath;routeTo(printPath);},visitLimit:access.visit_limit,deleteChart:()=>confirmChartDelete(patientId,visitId),addVisit:()=>showNewVisit(patientId,{charting:true}),ownerId:session.user.id,chartPath:`/patients/${patientId}/visits/${visitId}/charting`,
   getRecord:()=>{const patient=ownStore.read(patientId).document;return {patient,visit:patient.visits.find(v=>v.id===visitId)};},
   updateChart:mutator=>{if(!ownStore.active)return;ownStore.update(patientId,doc=>{const visit=doc.visits.find(v=>v.id===visitId);const chart=chartFor(visit);chart.reviewed=null;mutator(chart);chart.updatedAt=new Date().toISOString();visit.chart=chart;visit.updatedAt=chart.updatedAt;});}
  };

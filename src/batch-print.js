@@ -81,7 +81,7 @@ export function openBatchPrintPicker({patient,kind,visitId,modal,active,openPrev
  showOptions();
 }
 
-export function renderBatchPrint({root,patient,batch,modal}){
+export function renderBatchPrint({root,patient,batch,modal,masan=false}){
  const patientHash='#/patients/'+patient.id;
  const returnHash=typeof batch.returnHash==='string'&&
   (batch.returnHash===patientHash||batch.returnHash.startsWith(patientHash+'/'))?batch.returnHash:patientHash;
@@ -94,7 +94,7 @@ export function renderBatchPrint({root,patient,batch,modal}){
  const selected=new Set(batch.ids);
  const sheets=choicesFor(patient,batch.kind).flatMap(({visit,items})=>items.flatMap(item=>{
   if(!selected.has(item.id))return [];
-  if(batch.kind==='exercise')return visit.chart?[{markup:chartPrintSheet(patient,visit,'print-service')}]:[];
+  if(batch.kind==='exercise')return visit.chart?[{markup:chartPrintSheet(patient,visit,'print-service',masan)}]:[];
   const form=formFor(visit,item.key);
   const assessment=getAssessment(item.key,form.mobility);
   const summary=workflowProgress(assessment,form,summarize(assessment,form.answers,form.fields));
