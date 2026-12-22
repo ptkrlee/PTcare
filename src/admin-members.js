@@ -20,6 +20,15 @@ export const adminMemberOverview=`<section class="admin-overview identity-card" 
   <div><dt>현재 회원</dt><dd>—</dd></div><div><dt>치료사회원</dt><dd>—</dd></div>
   <div><dt>일반회원</dt><dd>—</dd></div><div><dt>저장된 방문 회차</dt><dd>—</dd></div>
  </dl>
+ <section class="admin-format-picker" aria-labelledby="admin-format-title">
+  <h3 id="admin-format-title">마산의료원 양식 설정</h3>
+  <p class="helper">인증이 완료된 치료사의 운동기록지 양식과 운동 추천을 변경합니다.</p>
+  <div class="admin-format-actions">
+   <select id="admin-format-member" aria-label="마산의료원 양식을 설정할 치료사" disabled><option value="">치료사 목록 불러오는 중…</option></select>
+   <button type="button" id="admin-open-format" class="button primary compact" data-inline-action disabled>양식 설정 열기</button>
+  </div>
+  <div id="admin-format-panel"></div>
+ </section>
  </section>`;
 
 export const adminMemberDirectory=`<section class="identity-card admin-member-directory" id="admin-members" tabindex="-1" aria-labelledby="admin-members-title">
@@ -84,7 +93,10 @@ function memberMarkup(member,usage){
    <div><dt>저장 회차</dt><dd>${count(member.visit_count)}회</dd></div>
   </dl>
   <div data-member-usage="${e(member.user_id)}">${activityMarkup(usage)}</div>
-  <button class="button secondary" data-admin-user="${e(member.user_id)}">이용권 관리 · 기록 열람</button>
+  <div class="admin-row-actions">
+   ${state==='approved'?`<button type="button" class="button secondary compact" data-admin-masan="${e(member.user_id)}">마산의료원 양식 설정</button>`:''}
+   <button type="button" class="button secondary compact" data-admin-user="${e(member.user_id)}">이용권 관리 · 기록 열람</button>
+  </div>
  </li>`;
 }
 
@@ -114,6 +126,12 @@ export function mountAdminMembers(root,{active,getAccessToken,openMember,refresh
  const range=get('admin-member-range'),usageStatus=get('admin-member-usage-status');
  const pagination=section.querySelector('nav'),previous=get('admin-members-prev'),next=get('admin-members-next');
  const refreshButton=get('admin-members-refresh');
+ const picker=get('admin-format-member'),openFormat=get('admin-open-format');
+ picker.onchange=()=>{
+  openFormat.disabled=!picker.value;
+  get('admin-format-panel').replaceChildren();
+ };
+ openFormat.onclick=()=>{if(picker.value)void openMember(picker.value,true);};
  let members=[],page=1,usageRequest,timer;
  const usageCache=new Map();
  const noUsage={assessments:0,exerciseRecords:0,lastSavedAt:null};
@@ -182,6 +200,13 @@ export function mountAdminMembers(root,{active,getAccessToken,openMember,refresh
  previous.onclick=()=>{page--;render();};
  next.onclick=()=>{page++;render();};
  list.onclick=event=>{
+  const formatId=event.target.closest('button[data-admin-masan]')?.dataset.adminMasan;
+  if(formatId){
+   picker.value=formatId;
+   picker.onchange();
+   openFormat.click();
+   return;
+  }
   const userId=event.target.closest('button[data-admin-user]')?.dataset.adminUser;
   if(userId)void openMember(userId);
  };
@@ -193,6 +218,11 @@ export function mountAdminMembers(root,{active,getAccessToken,openMember,refresh
  return {
   setMembers(nextMembers){
    members=nextMembers;
+   const approved=members.filter(member=>memberState(member)==='approved').sort(emailOrder);
+   picker.replaceChildren(new Option(approved.length?'치료사 이메일 선택':'인증 완료된 치료사가 없습니다',''),
+    ...approved.map(member=>new Option(member.email||member.user_id,member.user_id)));
+   picker.disabled=!approved.length;
+   picker.onchange();
    usageCache.clear();
    metrics.innerHTML=overviewMarkup(members);
    metrics.setAttribute('aria-busy','false');

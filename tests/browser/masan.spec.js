@@ -135,3 +135,57 @@ test('admin can grant and revoke the format and read the same sheet without chan
  await expect(first.locator('.service-print-table')).toBeVisible();
  expect(JSON.stringify(patient())).toBe(snapshot);
 });
+
+test('mobile admin can open Masan settings at the top and by therapist without requesting charts or audit history',async({page,context},info)=>{
+ const {target,setGrant}=await setup(page,context);
+ setGrant(false);
+ const requests=[];
+ page.on('request',request=>{
+  if(/\/rpc\/admin_(patient_records|access_history)/.test(request.url()))requests.push(request.url());
+ });
+ await page.setViewportSize({width:390,height:844});
+ await login(page,'admin@example.test');
+ await page.getByRole('link',{name:'관리자',exact:true}).click();
+ const picker=page.locator('#admin-format-member');
+ await expect(picker).toBeEnabled();
+ await expect(page.getByRole('heading',{name:'마산의료원 양식 설정'})).toBeInViewport();
+ await expect(picker.locator('option')).toHaveCount(4);
+ await expect(picker).not.toContainText(/pending@|general@/);
+ await expect(page.locator('[data-admin-masan]')).toHaveCount(3);
+ await page.locator('.admin-overview').screenshot({path:info.outputPath('overview.png')});
+ await picker.selectOption(target.user_id);
+ await page.getByRole('button',{name:'양식 설정 열기'}).click();
+ const panel=page.locator('#admin-format-panel');
+ const check=panel.getByRole('checkbox',{name:'마산의료원 ver.'});
+ await expect(check).toBeEnabled();
+ await expect(check).toBeInViewport();
+ await expect(panel).toContainText(target.email);
+ await check.check();
+ await panel.getByRole('button',{name:'양식 권한 저장'}).click();
+ await expect(panel.getByRole('status')).toContainText('저장 완료');
+ await panel.screenshot({path:info.outputPath('settings.png')});
+ await picker.selectOption('');
+ await expect(check).toHaveCount(0);
+ await page.locator(`[data-admin-masan="${target.user_id}"]`).click();
+ await expect(check).toBeChecked();
+ await expect(check).toBeInViewport();
+ for(const width of [320,390,768,1280]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await check.uncheck();
+ await panel.getByRole('button',{name:'양식 권한 저장'}).click();
+ await expect(panel.getByRole('status')).toContainText('저장 완료 · 기본 양식');
+ expect(requests).toEqual([]);
+});
+
+test('member detail still exposes the format when clinical records cannot be loaded',async({page,context})=>{
+ const {target}=await setup(page,context);
+ await page.route('**/rpc/admin_patient_records',route=>route.fulfill({status:503,json:{message:'offline'}}));
+ await login(page,'admin@example.test');
+ await page.getByRole('link',{name:'관리자',exact:true}).click();
+ await page.locator(`[data-admin-user="${target.user_id}"]`).click();
+ await expect(page.locator('[data-admin-detail-status]')).toContainText('불러오지 못했습니다');
+ await expect(page.locator('#admin-detail #masan-access input')).toBeChecked();
+ await expect(page.locator('#admin-detail #masan-access input')).toBeEnabled();
+});
