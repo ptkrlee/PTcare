@@ -1,3 +1,4 @@
+import {printFormatPicker} from '../masan-access.js';
 import {masanEditor,bindMasan,refreshMasan,masanSheet,generateMasanNote} from './masan-record.js';
 import './masan.css';
 import {resultQuickFacts} from '../result-quick-facts.js';
@@ -126,12 +127,14 @@ export function chartPrintSheet(p,v,kind,masan=false){
  const content=isService?servicePrintContent(p,v,c,basis):isPlan?`<div class="program-summary"><p><strong>목표:</strong> ${e((Array.isArray(c.context.goals)?c.context.goals.join(', '):'')||'미입력')}</p><p><strong>확인한 가능 수준:</strong> ${e(capabilities.find(([id])=>id===c.context.capability)?.[1]||'확인 전')}</p>${c.context.precautions?`<p><strong>주의·제한:</strong> ${e(c.context.precautions)}</p>`:''}</div>${c.plan.length?c.plan.map((row,i)=>{const ex=exerciseById(row.exerciseId);return `<section class="program-print-exercise"><h2>${i+1}. ${e(ex?.title||'운동 확인 필요')}</h2><p>${e(ex?purpose(ex):'')}</p><p><strong>계획 용량:</strong> ${doseErrors(row).length?'입력 확인 필요':e(doseText(row)||'미정 · 치료사가 개별 설정')}</p>${row.method?`<p><strong>수행 방법:</strong> ${e(row.method)}</p>`:''}${row.cue?`<p><strong>제공할 단서·설명:</strong> ${e(row.cue)}</p>`:''}${row.assistance?`<p><strong>도움:</strong> ${e(row.assistance)}</p>`:''}${row.memo?`<p>${e(row.memo)}</p>`:''}${Array.isArray(row.reasons)&&row.reasons.length?`<p class="result-footnote">선택 근거: ${e(row.reasons.join(' / '))}</p>`:''}</section>`;}).join(''):'<p>선택된 운동 계획이 없습니다.</p>'}`:`${stale&&c.draft?'<p class="assessment-note">입력 또는 평가가 변경된 이전 초안입니다. 최신 내용으로 재생성·검토해야 합니다.</p>':''}<pre class="progress-note-print">${e(c.draft||'아직 경과기록 초안을 생성하지 않았습니다.')}</pre>${reviewed?`<p class="review-signature">검토자: ${e(c.reviewed.byName)} · ${e(new Date(c.reviewed.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))}</p>`:''}`;
  return `<article class="result-sheet chart-print one-page-sheet ${isService?'service-print':''}"><header class="result-header"><span class="result-brand">${icon('plus')} PTcare</span><span>방문운동 기록</span></header><div class="result-title"><span class="eyebrow">${isService?'VISITING EXERCISE SERVICE RECORD':isPlan?'EXERCISE PROGRAM':'PROGRESS NOTE'}</span><h1>${isService?'운동서비스 기록지':isPlan?'방문운동 프로그램':'방문운동 경과기록'}</h1><p>${isService?chartReviewLabel(state)+' · 서비스 제공·실제 운동·사진 기록':isPlan?'치료사 검토용 계획 · 실제 실시 기록과 구분':reviewed?'치료사 검토 완료':'미검토 초안'}</p></div><dl class="result-person"><div><dt>대상자</dt><dd>${e(p.identity.name)}</dd></div><div><dt>생년월일</dt><dd>${e(p.identity.birth)}</dd></div><div><dt>서비스 날짜 · 회차</dt><dd>${e(c.serviceDate)} · ${e(v.sequence)}회차</dd></div></dl>${quickFacts}${isPlan?`<p class="result-footnote">참고 평가: ${basis.map(b=>`${e(b.sequence)}회차 (${e(b.date)}) ${e(b.title)}`).join(' / ')||'없음'}</p>`:''}${content}<footer class="result-footer">${isService?'<span>입력 및 실시 확인 내용으로 작성했습니다.</span>':`<span>협회 운동 예문 · 통영권 침상운동 시나리오 참고.</span><span>${isPlan?'추천·계획은 치료사의 개별 검토를 위한 초안입니다.':'입력 및 실시 확인 내용으로 작성했습니다. 기능 향상을 자동 판정하지 않습니다.'}</span>`}</footer></article>`;
 }
-export function renderChartPrint(o,kind){
+export function renderChartPrint(o,kind,useMasan=o.masan){
+ const choose=o.masan&&kind==='print-service';
  const {patient,visit}=o.getRecord();
- o.root.innerHTML=`<main class="result-page"><div class="result-toolbar"><a class="button secondary" href="#${o.chartPath}">${icon('back')} 운동기록지로 돌아가기</a><button class="button primary" id="print">${icon('print')} 인쇄 / PDF 저장</button></div>${o.savingBar()}${o.patientNav||''}${patientPrintActions()}<p class="print-fit-note">A4 한 장에 맞춰 출력합니다. 내용이 많으면 글자가 작아지므로 반복 표현과 긴 메모는 간결하게 정리해 주세요.</p>${chartPrintSheet(patient,visit,kind,o.masan)}</main>`;
+ o.root.innerHTML=`<main class="result-page"><div class="result-toolbar"><a class="button secondary" href="#${o.chartPath}">${icon('back')} 운동기록지로 돌아가기</a><button class="button primary" id="print">${icon('print')} 인쇄 / PDF 저장</button></div>${choose?printFormatPicker(useMasan):''}${o.savingBar()}${o.patientNav||''}${patientPrintActions()}<p class="print-fit-note">A4 한 장에 맞춰 출력합니다. 내용이 많으면 글자가 작아지므로 반복 표현과 긴 메모는 간결하게 정리해 주세요.</p>${chartPrintSheet(patient,visit,kind,choose&&useMasan)}</main>`;
  o.bindCommon();
  const printButton=document.querySelector('#print');
  const print=()=>printWhenReady(o.root,printButton);
  printButton.onclick=print;
- if(o.autoPrint)void print();
+ if(choose)o.root.querySelector('.print-format-choice').onchange=event=>renderChartPrint(o,kind,event.target.value==='masan');
+ else if(o.autoPrint)void print();
 }

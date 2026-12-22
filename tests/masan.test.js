@@ -16,6 +16,7 @@ function setup({admin=true,member=therapist,enabled=false,banned_until,secret='p
  const user={id:userId,app_metadata:{ptcare_masan:enabled},banned_until};
  const handler=createMasanHandler((url,key,options)=>{
   if(key!=='private')return {rpc:async name=>{
+   if(name==='admin_therapists')return {data:[{user_id:userId,...member}]};
    assert.equal(name,'my_access');
    assert.equal(options.global.headers.Authorization,'Bearer caller');
    return {data:{is_admin:admin}};
