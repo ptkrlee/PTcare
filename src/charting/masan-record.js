@@ -136,6 +136,8 @@ export function bindMasan({latest,change,confirm}){
 
 export function masanSheet(p,v,c){
  const s=serviceFor(c),m=masanData(p,v,c),id=p.identity;
+ const review=chartReviewStatus(p,v,c);
+ const reviewText=review==='reviewed'&&(!s.masan||c.draft!==masanNote(p,v,c))?'경과기록 검토 완료 · 운동기록지 별도 확인 필요':chartReviewLabel(review);
  const row=(label,value)=>`<tr><th>${label}</th><td colspan="5" class="ms-prose">${text(value)}</td></tr>`;
  return `<article class="result-sheet chart-print service-print one-page-sheet masan-sheet">
   <h1>운동 기록지</h1>
@@ -153,6 +155,6 @@ export function masanSheet(p,v,c){
    <tr><th>첨부사진</th>${s.photos.map((photo,i)=>`<td colspan="${i?3:2}">${safePhoto(photo?.data)?`<img src="${safePhoto(photo.data)}" alt="운동 사진 ${i+1}">${e(photo.caption)}`:'<div class="ms-blank"></div>'}</td>`).join('')}</tr>
    <tr><th colspan="2">담당자(수행자)</th><td colspan="4">${text(c.therapist)}　 (인)</td></tr>
   </tbody></table>
-  <footer>${e(chartReviewLabel(chartReviewStatus(p,v,c)))} · 마산의료원 ver.</footer>
+  <footer>${e(reviewText)} · 마산의료원 ver.</footer>
  </article>`;
 }

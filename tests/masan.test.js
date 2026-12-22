@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createMasanHandler} from '../api/masan-access.js';
 import {canUseMasan,readMasan} from '../src/masan-access.js';
 import {newPatient} from '../src/records.js';
-import {newChart,newPlanItem,newPerformedItem,recommend,equipmentFor,catalogFor} from '../src/charting/engine.js';
+import {newChart,newPlanItem,newPerformedItem,recommend,equipmentFor,catalogFor,noteSource} from '../src/charting/engine.js';
 import {masanExercises} from '../src/charting/masan-exercises.js';
 import {conversations} from '../src/charting/masan-questions.js';
 import {masanData,masanSheet,generateMasanNote} from '../src/charting/masan-record.js';
@@ -103,4 +103,14 @@ test('export separates planned, stopped and skipped actions and keeps imported f
  const html=masanSheet(p,v,c);
  assert.match(html,/&lt;script&gt;/);
  assert.doesNotMatch(html,/<script>/);
+});
+test('a review of a separately edited draft does not mark the automatic sheet as reviewed',()=>{
+ const {p,v,c}=sample();
+ generateMasanNote(p,v,c);
+ c.draftSource=noteSource(p,v,c);
+ c.reviewed={source:c.draftSource,text:c.draft};
+ assert.match(masanSheet(p,v,c),/치료사 검토 완료/);
+ c.draft+='\n별도로 수정한 내용';
+ c.reviewed.text=c.draft;
+ assert.match(masanSheet(p,v,c),/운동기록지 별도 확인 필요/);
 });
