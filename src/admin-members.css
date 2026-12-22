@@ -235,3 +235,86 @@
   font-size:11px;
  }
 }
+
+@media screen {
+ .admin-format-picker {
+  margin-top:16px;
+  padding:16px;
+  background:var(--care-sage);
+  border:1px solid var(--care-sage-line);
+  border-radius:12px;
+ }
+ .admin-format-picker h3 {
+  color:var(--care-teal);
+  font-size:17px;
+  margin:0;
+ }
+ .admin-format-picker .helper {
+  margin:5px 0 12px;
+  line-height:1.55;
+  word-break:keep-all;
+ }
+ .admin-format-actions {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:stretch;
+  gap:10px;
+ }
+ #admin-format-member {
+  background-color:var(--care-paper);
+  border:1px solid var(--care-sage-line);
+  border-radius:8px;
+  color:var(--care-ink);
+  font-size:16px;
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  margin:0;
+  padding:8px;
+  text-overflow:ellipsis;
+ }
+ #admin-format-panel,#admin-detail {scroll-margin-top:16px}
+ #admin-format-panel .admin-format-editor {margin:14px 0 0;padding:16px}
+ .admin-format-editor h2 {
+  font-size:17px;
+  color:var(--care-ink);
+  margin:0 0 10px;
+  overflow-wrap:anywhere;
+ }
+ .admin-format-editor:focus-visible {outline:2px solid var(--care-teal)}
+ .admin-row-actions {display:grid;gap:6px}
+ .admin-row-actions [data-admin-masan] {
+  background:var(--care-sage);
+  border-color:var(--care-sage-line);
+  color:var(--care-teal);
+ }
+ .admin-format-editor #masan-access .chart-checkbox {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:10px 12px;
+  background:var(--care-sage);
+  border-radius:8px;
+  cursor:pointer;
+ }
+ .admin-format-editor #masan-access input[type=checkbox] {
+  margin:0;
+  width:20px;
+  height:20px;
+  accent-color:var(--care-teal);
+ }
+ .admin-format-editor #masan-access button:not(:disabled) {
+  background:var(--care-ink);
+  color:white;
+ }
+}
+@media screen and (max-width:860px) {
+ .admin-row-actions {grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+ .admin-row-actions .button {min-height:42px}
+}
+@media screen and (max-width:540px) {
+ .admin-format-actions {grid-template-columns:minmax(0,1fr)}
+ .admin-format-picker,#admin-format-panel .admin-format-editor {padding:12px}
+ .admin-format-actions button,.admin-format-editor #masan-access button {width:100%;min-height:44px}
+ .admin-format-editor .masan-access-controls {display:grid;grid-template-columns:minmax(0,1fr)}
+}

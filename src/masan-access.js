@@ -10,8 +10,8 @@ export async function readMasan(auth,token,userId){
 
 export function mountMasanAccess(container,member,getAccessToken,onChange){
  if(member.deleted_at)return;
- container.innerHTML=`<h3>운동기록지 양식</h3>
-  <p class="helper">승인된 치료사에게 마산의료원 운동 추천과 전용 기록지를 제공합니다. 해제하면 기본 양식으로 돌아갑니다.</p>
+ container.innerHTML=`<h3>마산의료원 운동기록지</h3>
+  <p class="helper">체크하면 마산의료원 양식과 추가 운동 추천을 사용합니다. 해제하면 기본 양식으로 돌아갑니다.</p>
   <div class="masan-access-controls"><label class="chart-checkbox"><input type="checkbox" disabled>마산의료원 ver.</label>
   <button type="button" class="button secondary compact" data-inline-action disabled>양식 권한 저장</button></div>
   <p role="status">양식 권한 확인 중…</p>`;
@@ -43,7 +43,10 @@ export function mountMasanAccess(container,member,getAccessToken,onChange){
    button.disabled=false;
   }
  }
- check.onchange=()=>{button.disabled=check.checked===current;};
+ check.onchange=()=>{
+  button.disabled=check.checked===current;
+  status.textContent=button.disabled?'현재 설정과 같습니다.':(check.checked?'마산의료원 양식':'기본 양식')+'으로 변경하려면 양식 권한 저장을 눌러 주세요.';
+ };
  button.onclick=()=>run(current===null?'read':'set');
  run('read');
 }
